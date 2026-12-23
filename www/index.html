@@ -1025,6 +1025,124 @@
     });
   })();
 </script>
+<style>
+  @media screen {
+    .doc-page-sep-wrap {
+      background: #c8ced6 !important;
+      padding: 16px 8px 36px 8px !important;
+    }
+
+    .doc-page {
+      background-color: #ffffff !important;
+      border: 1.5px solid #8b949e !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22) !important;
+      margin: 0 auto 36px auto !important;
+      box-sizing: border-box !important;
+    }
+
+    /* Kẻ dải phân trang rõ nếu 1 tờ .doc-page dài hơn 1 trang A4 (1123px) */
+    .doc-page.doc-long-sheet {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 1105px,
+        #e2e8f0 1105px,
+        #e2e8f0 1113px,
+        #64748b 1113px,
+        #64748b 1115px,
+        #cbd5e1 1115px,
+        #cbd5e1 1123px
+      ) !important;
+      background-repeat: repeat-y !important;
+      background-size: 100% 1123px !important;
+      background-origin: border-box !important;
+    }
+
+    /* Khe hở xám tại dấu ngắt trang bên trong 1 tờ */
+    .doc-page .page-break,
+    .doc-page .doc-page-break,
+    .doc-page hr.page-break,
+    .doc-page [data-page-break],
+    .doc-page br[style*="page-break" i],
+    .doc-page br[style*="break-before" i] {
+      display: block !important;
+      content: "" !important;
+      height: 24px !important;
+      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px) !important;
+      background: #c8ced6 !important;
+      border: none !important;
+      border-top: 1.5px solid #8b949e !important;
+      border-bottom: 1.5px solid #8b949e !important;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14) !important;
+    }
+
+    .doc-page :not(table):not(tr):not(td)[style*="page-break-before: always" i]::before,
+    .doc-page :not(table):not(tr):not(td)[style*="page-break-before:always" i]::before,
+    .doc-page :not(table):not(tr):not(td)[style*="break-before: page" i]::before,
+    .doc-page :not(table):not(tr):not(td)[style*="break-before:page" i]::before {
+      content: "";
+      display: block;
+      height: 24px;
+      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px);
+      background: #c8ced6;
+      border-top: 1.5px solid #8b949e;
+      border-bottom: 1.5px solid #8b949e;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14);
+    }
+
+    .doc-page :not(table):not(tr):not(td)[style*="page-break-after: always" i]::after,
+    .doc-page :not(table):not(tr):not(td)[style*="page-break-after:always" i]::after,
+    .doc-page :not(table):not(tr):not(td)[style*="break-after: page" i]::after,
+    .doc-page :not(table):not(tr):not(td)[style*="break-after:page" i]::after {
+      content: "";
+      display: block;
+      height: 24px;
+      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px);
+      background: #c8ced6;
+      border-top: 1.5px solid #8b949e;
+      border-bottom: 1.5px solid #8b949e;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14);
+    }
+  }
+</style>
+<script>
+  (function() {
+    let timer = null;
+
+    function updatePageVisuals() {
+      const pages = document.querySelectorAll('.doc-page');
+      if (!pages.length) return;
+
+      pages.forEach(page => {
+        const parent = page.parentElement;
+        if (parent && parent.tagName !== 'BODY' && !parent.classList.contains('doc-page-sep-wrap')) {
+          parent.classList.add('doc-page-sep-wrap');
+        }
+
+        const cs = getComputedStyle(page);
+        page.style.setProperty('--pg-pad-l', '-' + cs.paddingLeft);
+        page.style.setProperty('--pg-pad-r', '-' + cs.paddingRight);
+
+        const isTall = page.scrollHeight > 1250;
+        page.classList.toggle('doc-long-sheet', isTall);
+      });
+    }
+
+    function scheduleUpdate() {
+      clearTimeout(timer);
+      timer = setTimeout(updatePageVisuals, 180);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      scheduleUpdate();
+      const mo = new MutationObserver(scheduleUpdate);
+      mo.observe(document.body, { childList: true, subtree: true });
+    });
+    window.addEventListener('load', scheduleUpdate);
+    window.addEventListener('resize', scheduleUpdate);
+    document.addEventListener('input', scheduleUpdate);
+  })();
+</script>
 </head>
 <body>
 
