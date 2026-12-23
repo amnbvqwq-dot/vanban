@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microsoft Word - Trình đọc &amp; chỉnh sửa văn bản</title>
+    <style>
+        :root {
+            --word-blue: #185ABD;
+            --word-blue-dark: #104591;
+            --word-blue-hover: #2468cc;
+            --ribbon-bg: #f3f2f1;
+            --ribbon-border: #d2d0ce;
+            --workspace-bg: #e6e6e6;
+            --text-main: #201f1e;
+            --text-muted: #605e5c;
+            --page-shadow: 0 2px 12px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.18);
+        }
+
+        body.dark-workspace {
+            --workspace-bg: #252526;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--workspace-bg);
+            color: var(--text-main);
+            user-select: none;
+        }
+
+        /* Thanh cuộn kiểu Windows Desktop */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #a6a6a6;
+            border-radius: 5px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #787878;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+
+        /* 1. Thanh tiêu đề màu xanh Word */
+        .titlebar {
+            background-color: var(--word-blue);
+            color: #ffffff;
+            height: 44px;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-shrink: 0;
+            z-index: 40;
+        }
+
+        .titlebar-left, .titlebar-right {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .word-logo {
+            width: 26px;
+            height: 26px;
+            border-radius: 3px;
+            background: #ffffff;
+            color: var(--word-blue);
+            font-weight: 800;
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 6px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .icon-btn {
+            width: 30px;
+            height: 30px;
+            border: none;
+            border-radius: 3px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.94);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: background 0.12s;
+        }
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+        .icon-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .doc-title-input {
+            background: transparent;
+            border: 1px solid transparent;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 13.5px;
+            text-align: center;
+            padding: 4px 12px;
+            border-radius: 3px;
+            outline: none;
+            min-width: 160px;
+            max-width: 360px;
+            width: 100%;
+        }
+        .doc-title-input:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .doc-title-input:focus {
+            background: #ffffff;
+            color: var(--word-blue);
+        }
+
+        .mode-toggle {
+            display: inline-flex;
+            background: rgba(0, 0, 0, 0.22);
+            border-radius: 4px;
+            padding: 2px;
+            gap: 2px;
+        }
+        .mode-toggle button {
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 11.5px;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.12s;
+            white-space: nowrap;
+        }
+        .mode-toggle button.active {
+            background: #ffffff;
+            color: var(--word-blue);
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+        }
+
+        .header-action-btn {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 3px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .header-action-btn:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+        /* 2. Thanh Tab Ribbon */
+        .ribbon-tabs {
+            background: var(--word-blue);
+            display: flex;
+            align-items: flex-end;
+            padding: 0 12px;
+            height: 30px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .ribbon-tab {
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 12.5px;
+            padding: 5px 14px;
+            border-radius: 3px 3px 0 0;
+            cursor: pointer;
+            transition: background 0.1s;
+            white-space: nowrap;
+        }
+        .ribbon-tab:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .ribbon-tab.active {
+            background: var(--ribbon-bg);
+            color: var(--word-blue);
+            font-weight: 600;
+        }
+        .ribbon-tab.file-tab {
+            background: rgba(0, 0, 0, 0.18);
+            margin-right: 4px;
+        }
+        .ribbon-tab.file-tab:hover {
+            background: rgba(0, 0, 0, 0.30);
+        }
+
+        /* 3. Nội dung Ribbon */
+        .ribbon-body {
+            background: var(--ribbon-bg);
+            border-bottom: 1px solid var(--ribbon-border);
+            min-height: 92px;
+            padding: 6px 10px;
+            display: flex;
+            align-items: stretch;
+            gap: 4px;
+            overflow-x: auto;
+            flex-shrink: 0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        }
+
+        .ribbon-panel {
+            display: none;
+            align-items: stretch;
+            gap: 4px;
+            width: 100%;
+        }
+        .ribbon-panel.active {
+            display: flex;
+        }
+
+        .r-group {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2px 10px;
+            border-right: 1px solid #d6d4d2;
+            flex-shrink: 0;
+        }
+        .r-group:last-child {
+            border-right: none;
+        }
+        .r-group-body {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex: 1;
+        }
+        .r-group-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            flex: 1;
+        }
+        .r-row {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .r-group-label {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        .r-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: #323130;
+            border-radius: 3px;
+            padding: 4px 7px;
+            font-size: 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: background 0.1s, border-color 0.1s;
+        }
+        .r-btn:hover {
+            background: #e1dfdd;
+            border-color: #c8c6c4;
+        }
+        .r-btn:active {
+            background: #c7e0f4;
+            border-color: #8ab4e0;
+        }
+        .r-btn-sq {
+            width: 26px;
+            height: 26px;
+            padding: 0;
+        }
+        .r-btn-lg {
+            flex-direction: column;
+            min-width: 58px;
+            height: 62px;
+            padding: 6px 8px;
+            font-size: 11px;
+            gap: 4px;
+        }
+        .r-btn-lg .glyph {
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .r-select {
+            height: 26px;
+            border: 1px solid #c8c6c4;
+            border-radius: 2px;
+            background: #ffffff;
+            color: #323130;
+            font-size: 12px;
+            padding: 0 6px;
+            outline: none;
+        }
+        .r-select:focus {
+            border-color: var(--word-blue);
+        }
+
+        .color-picker-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .color-picker-wrap input[type="color"] {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            left: 0;
+            top: 0;
+        }
+
+        .sep-v {
+            width: 1px;
+            height: 18px;
+            background: #d2d0ce;
+            margin: 0 3px;
+        }
+
+        /* 4. Thước kẻ (Ruler) */
+        .ruler-bar {
+            background: #f3f2f1;
+            border-bottom: 1px solid #d2d0ce;
+            height: 24px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .ruler-bar.hidden {
+            display: none;
+        }
+        .ruler-track {
+            height: 18px;
+            width: 210mm;
+            background: #ffffff;
+            border-left: 1px solid #a19f9d;
+            border-right: 1px solid #a19f9d;
+            border-top: 1px solid #d2d0ce;
+            background-image: repeating-linear-gradient(
+                to right,
+                transparent 0,
+                transparent 9.35px,
+                #c8c6c4 9.35px,
+                #c8c6c4 10px
+            );
+            display: flex;
+            justify-content: space-between;
+            padding: 0 3px;
+            font-size: 9px;
+            color: #605e5c;
+            transition: width 0.2s;
+        }
+
+        /* 5. Khu vực làm việc & Trang giấy gốc (.doc-page) */
+        .workspace {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px 64px;
+            user-select: text;
+        }
+
+        .zoom-stage {
+            transform-origin: top center;
+            transition: transform 0.12s ease-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+        }
+
+        #pages-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 22px;
+            width: 100%;
+        }
+
+        .doc-page {
+            background: #ffffff;
+            color: #000000;
+            box-shadow: var(--page-shadow);
+            width: 210mm;
+            min-height: 297mm;
+            padding: 25.4mm;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 12pt;
+            line-height: 1.45;
+            position: relative;
+            outline: none;
+            display: flex;
+            flex-direction: column;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            transition: width 0.2s, min-height 0.2s, padding 0.2s;
+        }
+
+        .doc-page[contenteditable="true"]:focus {
+            box-shadow: 0 0 0 2px rgba(24, 90, 189, 0.25), var(--page-shadow);
+        }
+
+        .doc-header, .doc-footer {
+            font-size: 10pt;
+            color: #444444;
+            min-height: 14px;
+        }
+        .doc-header {
+            border-bottom: 1px dashed rgba(0, 0, 0, 0.15);
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+        .doc-footer {
+            border-top: 1px dashed rgba(0, 0, 0, 0.15);
+            padding-top: 6px;
+            margin-top: auto;
+        }
+
+        .doc-body {
+            flex: 1;
+        }
+
+        .doc-page p {
+            margin: 0 0 6pt 0;
+        }
+        .doc-page h1 {
+            font-size: 18pt;
+            font-weight: bold;
+            color: #185ABD;
+            margin: 10pt 0 6pt;
+        }
+        .doc-page h2 {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #2B579A;
+            margin: 8pt 0 4pt;
+        }
+        .doc-page ul, .doc-page ol {
+            margin: 4pt 0 6pt 0;
+            padding-left: 24pt;
+        }
+        .doc-page table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 6pt 0 10pt 0;
+        }
+        .doc-page td, .doc-page th {
+            border: 1px solid #000000;
+            padding: 4pt 6pt;
+            vertical-align: top;
+        }
+        .doc-page img {
+            max-width: 100%;
+            height: auto;
+            vertical-align: middle;
+        }
+        .doc-page a {
+            color: #0563C1;
+            text-decoration: underline;
+        }
+
+        .page-break-marker {
+            border-top: 1px dashed #185ABD;
+            margin: 12px 0;
+            text-align: center;
+            color: #185ABD;
+            font-family: "Segoe UI", sans-serif;
+            font-size: 9pt;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        /* 6. Thanh trạng thái */
+        .status-bar {
+            background: #f3f2f1;
+            border-top: 1px solid #d2d0ce;
+            height: 28px;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #484644;
+            flex-shrink: 0;
+            z-index: 30;
+        }
+        .status-group {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .zoom-control input[type="range"] {
+            width: 90px;
+            accent-color: var(--word-blue);
+            cursor: pointer;
+        }
+        .zoom-btn {
+            border: none;
+            background: transparent;
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #323130;
+        }
+        .zoom-btn:hover {
+            background: #e1dfdd;
+        }
+
+        /* Overlay kéo thả */
+        .drop-overlay {
+            position: fixed;
+            inset: 12px;
+            background: rgba(24, 90, 189, 0.88);
+            border: 3px dashed #ffffff;
+            border-radius: 10px;
+            color: #ffffff;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: none;
+            text-align: center;
+        }
+        .drop-overlay.show {
+            display: flex;
+        }
+
+        /* Hộp thoại Tìm & Thay thế / Chèn bảng / Liên kết */
+        .floating-dialog {
+            position: fixed;
+            top: 170px;
+            right: 24px;
+            width: 310px;
+            background: #ffffff;
+            border: 1px solid #c8c6c4;
+            border-radius: 6px;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.22);
+            padding: 14px;
+            z-index: 70;
+            display: none;
+        }
+        .floating-dialog.show {
+            display: block;
+        }
+        .dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #edebe9;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--word-blue);
+        }
+        .dialog-input {
+            width: 100%;
+            border: 1px solid #c8c6c4;
+            border-radius: 3px;
+            padding: 6px 8px;
+            font-size: 12.5px;
+            margin-bottom: 8px;
+            outline: none;
+        }
+        .dialog-input:focus {
+            border-color: var(--word-blue);
+        }
+        .dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .btn-primary {
+            background: var(--word-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 3px;
+            padding: 5px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-primary:hover {
+            background: var(--word-blue-dark);
+        }
+        .btn-secondary {
+            background: #f3f2f1;
+            color: #323130;
+            border: 1px solid #c8c6c4;
+            border-radius: 3px;
+            padding: 5px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-secondary:hover {
+            background: #e1dfdd;
+        }
+
+        /* Toast thông báo */
+        .toast {
+            position: fixed;
+            bottom: 40px;
+            right: 20px;
+            background: #201f1e;
+            color: #ffffff;
+            padding: 9px 16px;
+            border-radius: 5px;
+            font-size: 12.5px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.28);
+            z-index: 120;
+            opacity: 0;
+            transform: translateY(12px);
+            transition: all 0.2s ease;
+            pointer-events: none;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* =========================================================
+           7. GIAO DIỆN MOBILE (<= 768px) - WORD MOBILE / ANDROID
+           ========================================================= */
+        .mobile-only {
+            display: none !important;
+        }
+
+        /* Bottom Toolbar trên mobile */
+        .mobile-toolbar {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 54px;
+            background: #f8f8f8;
+            border-top: 1px solid #d2d0ce;
+            z-index: 60;
+            align-items: center;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 6px;
+            gap: 4px;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
+        }
+        .mobile-toolbar::-webkit-scrollbar {
+            display: none;
+        }
+        .m-btn {
+            min-width: 40px;
+            height: 40px;
+            padding: 0 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #201f1e;
+            border-radius: 6px;
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background 0.12s, transform 0.08s;
+        }
+        .m-btn:active {
+            background: #d0e2f8;
+            transform: scale(0.95);
+        }
+        .m-btn-text {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 0 10px;
+            background: #e9eff8;
+            color: var(--word-blue);
+            border-color: #c7d9f2;
+        }
+        .m-sep {
+            width: 1px;
+            height: 24px;
+            background: #d2d0ce;
+            margin: 0 2px;
+            flex-shrink: 0;
+        }
+
+        /* Bottom Sheet Menu (...) */
+        .mobile-sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.38);
+            z-index: 80;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .mobile-sheet-backdrop.show {
+            display: flex;
+        }
+        .mobile-sheet {
+            width: 100%;
+            max-width: 520px;
+            background: #ffffff;
+            border-radius: 16px 16px 0 0;
+            padding: 12px 16px 24px;
+            box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.22);
+            max-height: 82vh;
+            overflow-y: auto;
+            animation: slideUpSheet 0.18s ease-out;
+        }
+        @keyframes slideUpSheet {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: #d2d0ce;
+            border-radius: 2px;
+            margin: 0 auto 12px;
+        }
+        .sheet-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--word-blue);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sheet-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .sheet-item {
+            background: #f3f2f1;
+            border: 1px solid #e1dfdd;
+            border-radius: 10px;
+            padding: 12px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #201f1e;
+            cursor: pointer;
+        }
+        .sheet-item:active {
+            background: #c7e0f4;
+        }
+        .sheet-item .glyph {
+            font-size: 20px;
+            line-height: 1;
+        }
+        .sheet-layout-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .sheet-layout-row select {
+            flex: 1;
+            height: 36px;
+            border: 1px solid #c8c6c4;
+            border-radius: 6px;
+            padding: 0 8px;
+            font-size: 12.5px;
+            background: #ffffff;
+        }
+
+        /* Responsive cho màn hình điện thoại <= 768px */
+        @media (max-width: 768px) {
+            .mobile-only {
+                display: inline-flex !important;
+            }
+            .titlebar {
+                height: 52px;
+                padding: 0 8px;
+                gap: 6px;
+            }
+            .word-logo {
+                display: none;
+            }
+            .icon-btn {
+                width: 38px;
+                height: 38px;
+                border-radius: 6px;
+            }
+            .icon-btn svg {
+                width: 20px;
+                height: 20px;
+            }
+            .hide-mobile {
+                display: none !important;
+            }
+            .doc-title-input {
+                min-width: 0;
+                flex: 1;
+                text-align: left;
+                padding: 4px 6px;
+                font-size: 14px;
+            }
+            .mode-toggle button {
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+            .ribbon-tabs,
+            .ribbon-body,
+            .ruler-bar,
+            .status-bar {
+                display: none !important;
+            }
+            .workspace {
+                padding: 12px 6px 76px;
+                align-items: flex-start;
+                overflow: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .zoom-stage {
+                transform-origin: top left;
+                align-items: flex-start;
+            }
+            .mobile-toolbar {
+                display: flex;
+            }
+            .floating-dialog {
+                top: 64px;
+                left: 12px;
+                right: 12px;
+                width: auto;
+            }
+            .toast {
+                bottom: 66px;
+                left: 16px;
+                right: 16px;
+                text-align: center;
+            }
+        }
+
+        /* Định dạng IN CHUẨN */
+        @media print {
+            body {
+                background: #ffffff !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .titlebar,
+            .ribbon-tabs,
+            .ribbon-body,
+            .ruler-bar,
+            .status-bar,
+            .mobile-toolbar,
+            .mobile-sheet-backdrop,
+            .floating-dialog,
+            .drop-overlay,
+            .toast {
+                display: none !important;
+            }
+            .workspace {
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            .zoom-stage {
+                transform: none !important;
+                display: block !important;
+                gap: 0 !important;
+            }
+            #pages-container {
+                display: block !important;
+                gap: 0 !important;
+            }
+            .doc-page {
+                box-shadow: none !important;
+                margin: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            .doc-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .doc-header, .doc-footer {
+                border: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Input ẩn chọn tệp -->
+    <input type="file" id="file-input" accept=".docx,.html,.htm,.txt,.md" class="hidden">
+    <input type="file" id="image-input" accept="image/*" class="hidden">
+
+    <!-- Overlay kéo thả tệp -->
+    <div id="drop-overlay" class="drop-overlay">
+        <div style="font-size: 48px; margin-bottom: 12px;">📄</div>
+        <h2 style="margin: 0 0 6px; font-size: 22px;">Thả tệp vào đây để mở ngay</h2>
+        <p style="margin: 0; font-size: 13.5px; opacity: 0.9;">Hỗ trợ giải mã trực tiếp .docx (giữ nguyên bố cục gốc), .html, .txt, .md</p>
+    </div>
+
+    <!-- 1. THANH TIÊU ĐỀ XANH WORD -->
+    <header class="titlebar">
+        <div class="titlebar-left">
+            <div class="word-logo" title="Microsoft Word">W</div>
+            <button class="icon-btn" onclick="openFileDialog()" title="Mở tệp (Ctrl+O)">
+                <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"></path></svg>
+            </button>
+            <button class="icon-btn" onclick="saveDraft(true)" title="Lưu nhanh (Ctrl+S)">
+                <svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4zm-5 16a3 3 0 110-6 3 3 0 010 6zm3-10H5V5h10v4z"></path></svg>
+            </button>
+            <button class="icon-btn hide-mobile" onclick="execCmd('undo')" title="Hoàn tác (Ctrl+Z)">
+                <svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"></path></svg>
+            </button>
+            <button class="icon-btn hide-mobile" onclick="execCmd('redo')" title="Làm lại (Ctrl+Y)">
+                <svg viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"></path></svg>
+            </button>
+        </div>
+
+        <input type="text" id="doc-title" class="doc-title-input" value="Tai_lieu_mau_Word" title="Nhấn để đổi tên tệp" onchange="saveDraft(false)">
+
+        <div class="titlebar-right">
+            <div class="mode-toggle" title="Chuyển đổi giữa Chỉnh sửa trực tiếp và Chỉ đọc">
+                <button id="btn-mode-edit" class="active" onclick="setEditMode(true)">Sửa</button>
+                <button id="btn-mode-read" onclick="setEditMode(false)">Đọc</button>
+            </div>
+            <button class="header-action-btn hide-mobile" onclick="exportDoc()" title="Tải xuống tệp Microsoft Word (.doc)">Xuất .doc</button>
+            <button class="icon-btn mobile-only" onclick="openMobileSheet()" title="Menu chức năng">
+                <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. CÁC TAB RIBBON -->
+    <nav class="ribbon-tabs">
+        <div class="ribbon-tab file-tab" data-tab="file" onclick="switchTab('file')">Tệp</div>
+        <div class="ribbon-tab active" data-tab="home" onclick="switchTab('home')">Trang đầu</div>
+        <div class="ribbon-tab" data-tab="insert" onclick="switchTab('insert')">Chèn</div>
+        <div class="ribbon-tab" data-tab="layout" onclick="switchTab('layout')">Bố cục</div>
+        <div class="ribbon-tab" data-tab="view" onclick="switchTab('view')">Xem</div>
+    </nav>
+
+    <!-- 3. THANH CÔNG CỤ RIBBON -->
+    <section class="ribbon-body">
+
+        <!-- TAB: TỆP -->
+        <div id="panel-file" class="ribbon-panel">
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="createNewDocument()">
+                        <span class="glyph">📝</span><span>Tạo mới</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="openFileDialog()">
+                        <span class="glyph">📂</span><span>Mở tệp</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="saveDraft(true)">
+                        <span class="glyph">💾</span><span>Lưu nháp</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Tài liệu</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="exportDoc()">
+                        <span class="glyph">📘</span><span>Xuất .doc</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="exportHTML()">
+                        <span class="glyph">🌐</span><span>Xuất .html</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="exportTXT()">
+                        <span class="glyph">📃</span><span>Xuất .txt</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Tải xuống</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="window.print()">
+                        <span class="glyph">🖨️</span><span>In / Xuất PDF</span>
+                    </button>
+                </div>
+                <div class="r-group-label">In ấn</div>
+            </div>
+        </div>
+
+        <!-- TAB: TRANG ĐẦU -->
+        <div id="panel-home" class="ribbon-panel active">
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="pasteClipboard()">
+                        <span class="glyph">📋</span><span>Dán</span>
+                    </button>
+                    <div class="r-group-col">
+                        <button class="r-btn" onclick="execCmd('cut')" style="justify-content:flex-start;">✂ Cắt</button>
+                        <button class="r-btn" onclick="execCmd('copy')" style="justify-content:flex-start;">⎘ Chép</button>
+                    </div>
+                </div>
+                <div class="r-group-label">Bảng tạm</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-col">
+                    <div class="r-row">
+                        <select id="font-family" class="r-select" style="width: 140px;" onchange="execCmd('fontName', this.value)" title="Phông chữ">
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Arial">Arial</option>
+                            <option value="Calibri">Calibri</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Tahoma">Tahoma</option>
+                            <option value="Verdana">Verdana</option>
+                        </select>
+                        <select id="font-size" class="r-select" style="width: 58px;" onchange="execCmd('fontSize', this.value)" title="Cỡ chữ">
+                            <option value="1">8 pt</option>
+                            <option value="2">10 pt</option>
+                            <option value="3" selected="">12 pt</option>
+                            <option value="4">14 pt</option>
+                            <option value="5">18 pt</option>
+                            <option value="6">24 pt</option>
+                            <option value="7">36 pt</option>
+                        </select>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('removeFormat')" title="Xóa định dạng">A ⌫</button>
+                    </div>
+                    <div class="r-row">
+                        <button class="r-btn r-btn-sq" style="font-weight:bold;" onclick="execCmd('bold')" title="Đậm (Ctrl+B)">B</button>
+                        <button class="r-btn r-btn-sq" style="font-style:italic;font-family:serif;" onclick="execCmd('italic')" title="Nghiêng (Ctrl+I)">I</button>
+                        <button class="r-btn r-btn-sq" style="text-decoration:underline;" onclick="execCmd('underline')" title="Gạch chân (Ctrl+U)">U</button>
+                        <button class="r-btn r-btn-sq" style="text-decoration:line-through;" onclick="execCmd('strikeThrough')" title="Gạch ngang">S</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('subscript')" title="Chỉ số dưới">X<sub>2</sub></button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('superscript')" title="Chỉ số trên">X<sup>2</sup></button>
+                        <span class="sep-v"></span>
+                        <div class="r-btn r-btn-sq color-picker-wrap" title="Màu chữ">
+                            <span style="font-weight:bold;border-bottom:3px solid #c00000;line-height:1;">A</span>
+                            <input type="color" value="#c00000" onchange="execCmd('foreColor', this.value)">
+                        </div>
+                        <div class="r-btn r-btn-sq color-picker-wrap" title="Tô màu nền (Highlight)">
+                            <span style="background:#ffff00;padding:0 3px;font-size:11px;font-weight:bold;">ab</span>
+                            <input type="color" value="#ffff00" onchange="execCmd('hiliteColor', this.value)">
+                        </div>
+                    </div>
+                </div>
+                <div class="r-group-label">Phông chữ</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-col">
+                    <div class="r-row">
+                        <button class="r-btn r-btn-sq" onclick="execCmd('insertUnorderedList')" title="Danh sách dấu chấm">•≡</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('insertOrderedList')" title="Danh sách số">1≡</button>
+                        <span class="sep-v"></span>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('outdent')" title="Giảm thụt lề">⇤</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('indent')" title="Tăng thụt lề">⇥</button>
+                        <span class="sep-v"></span>
+                        <select class="r-select" style="width:62px;" onchange="setLineHeight(this.value)" title="Giãn dòng">
+                            <option value="1.15">1.15</option>
+                            <option value="1.35">1.35</option>
+                            <option value="1.45" selected="">1.45</option>
+                            <option value="1.8">1.8</option>
+                            <option value="2.0">2.0</option>
+                        </select>
+                    </div>
+                    <div class="r-row">
+                        <button class="r-btn r-btn-sq" onclick="execCmd('justifyLeft')" title="Căn trái">⯇</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('justifyCenter')" title="Căn giữa">≡</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('justifyRight')" title="Căn phải">⯈</button>
+                        <button class="r-btn r-btn-sq" onclick="execCmd('justifyFull')" title="Căn đều hai bên">☰</button>
+                    </div>
+                </div>
+                <div class="r-group-label">Đoạn văn</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="openDialog('find-dialog')">
+                        <span class="glyph">🔍</span><span>Tìm &amp; Thay</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Chỉnh sửa</div>
+            </div>
+        </div>
+
+        <!-- TAB: CHÈN -->
+        <div id="panel-insert" class="ribbon-panel">
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="document.getElementById('image-input').click()">
+                        <span class="glyph">🖼️</span><span>Ảnh từ máy</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="openDialog('table-dialog')">
+                        <span class="glyph">▦</span><span>Chèn bảng</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Minh họa &amp; Bảng</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="openDialog('link-dialog')">
+                        <span class="glyph">🔗</span><span>Liên kết</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="insertPageBreak()">
+                        <span class="glyph">↵</span><span>Ngắt trang</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="insertDateTime()">
+                        <span class="glyph">🕒</span><span>Ngày giờ</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Liên kết &amp; Nội dung</div>
+            </div>
+        </div>
+
+        <!-- TAB: BỐ CỤC -->
+        <div id="panel-layout" class="ribbon-panel">
+            <div class="r-group">
+                <div class="r-group-body" style="gap: 12px;">
+                    <div class="r-group-col">
+                        <span style="font-size:11px;color:#605e5c;">Lề trang</span>
+                        <select id="layout-margin" class="r-select" onchange="applyLayout()">
+                            <option value="normal" selected="">Thường (2.54 cm)</option>
+                            <option value="narrow">Hẹp (1.27 cm)</option>
+                            <option value="wide">Rộng (3.81 cm)</option>
+                        </select>
+                    </div>
+                    <div class="r-group-col">
+                        <span style="font-size:11px;color:#605e5c;">Hướng giấy</span>
+                        <select id="layout-orient" class="r-select" onchange="applyLayout()">
+                            <option value="portrait" selected="">Dọc (Portrait)</option>
+                            <option value="landscape">Ngang (Landscape)</option>
+                        </select>
+                    </div>
+                    <div class="r-group-col">
+                        <span style="font-size:11px;color:#605e5c;">Cỡ giấy</span>
+                        <select id="layout-size" class="r-select" onchange="applyLayout()">
+                            <option value="A4" selected="">A4 (210 × 297 mm)</option>
+                            <option value="Letter">Letter (216 × 279 mm)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="r-group-label">Thiết lập trang</div>
+            </div>
+
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="setZoom(75)"><span class="glyph">−</span><span>75%</span></button>
+                    <button class="r-btn r-btn-lg" onclick="setZoom(100)"><span class="glyph">⊡</span><span>100%</span></button>
+                    <button class="r-btn r-btn-lg" onclick="setZoom(125)"><span class="glyph">+</span><span>125%</span></button>
+                </div>
+                <div class="r-group-label">Thu phóng</div>
+            </div>
+        </div>
+
+        <!-- TAB: XEM -->
+        <div id="panel-view" class="ribbon-panel">
+            <div class="r-group">
+                <div class="r-group-body">
+                    <button class="r-btn r-btn-lg" onclick="toggleRuler()">
+                        <span class="glyph">📏</span><span>Thước kẻ</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="toggleDarkMode()">
+                        <span class="glyph">🌙</span><span>Nền tối</span>
+                    </button>
+                    <button class="r-btn r-btn-lg" onclick="openDialog('find-dialog')">
+                        <span class="glyph">🔍</span><span>Tìm &amp; Thay</span>
+                    </button>
+                </div>
+                <div class="r-group-label">Hiển thị</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. THƯỚC KẺ -->
+    <div id="ruler-bar" class="ruler-bar">
+        <div id="ruler-track" class="ruler-track" style="width: 210.06mm;">
+            <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span>
+        </div>
+    </div>
+
+    <!-- 5. KHÔNG GIAN TRANG GIẤY -->
+    <main class="workspace">
+        <div id="zoom-stage" class="zoom-stage">
+            <div id="pages-container"><section class="doc-page" contenteditable="true" spellcheck="false" style="width: 210.06mm; min-height: 296.93mm; padding: 20mm 20mm 20mm 30mm;"><div class="doc-body"><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong><font size="4">KHỐI 1</font></strong></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong><font size="4">Tuần 5</font></strong></p><p style="text-align:center;margin-bottom:2.0pt;line-height:1.25"><strong><font size="4">CHỦ ĐỀ 2: SÁNG TẠO TỪ NHỮNG CHẤM MÀU</font></strong></p><p style="text-align:center;margin-bottom:2.0pt;line-height:1.25"><em><font size="4">(Tiết 4/4)</font></em></p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">Thời gian thực hiện: </font></strong></p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">06/10/2026 - Lớp 1D, 1B1</font></p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">07/10/2026 - Lớp 1B2</font></p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">I. YÊU CẦU CẦN ĐẠT</font></strong></p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">1. Năng lực</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">a) Năng lực đặc thù (Mĩ thuật)</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Quan sát và nhận thức thẩm mĩ: </strong>Biết quan sát, nhận biết các yếu tố tạo hình (đường nét, hình, màu) liên quan đến nội dung "Sáng tạo từ những chấm màu".</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Sáng tạo và ứng dụng thẩm mĩ: </strong>Hoàn thiện được sản phẩm mĩ thuật từ chấm màu.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Phân tích và đánh giá thẩm mĩ: </strong>Biết trưng bày, giới thiệu và nêu cảm nhận về sản phẩm của mình và của bạn.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">b) Năng lực chung</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Tự chủ và tự học: </strong>Chủ động quan sát, tìm hiểu nội dung liên quan đến "Sáng tạo từ những chấm màu".</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Giao tiếp và hợp tác: </strong>Biết lắng nghe, trao đổi, chia sẻ cùng bạn trong quá trình quan sát, thực hành.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Giải quyết vấn đề và sáng tạo: </strong>Bước đầu biết vận dụng kiến thức, kĩ năng đã học để giải quyết nhiệm vụ thực hành theo cách riêng của mình.</font></p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">2. Phẩm chất</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Chăm chỉ: </strong>Tích cực quan sát, tham gia các hoạt động học tập.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Trách nhiệm: </strong>Có ý thức giữ gìn, bảo quản đồ dùng học tập và giữ vệ sinh lớp học.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>Đối với học sinh khuyết tật</strong>: </font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Học sinh khuyết tật nắm được một số kiến thức cơ bản, tối thiểu hoặc hoàn thành ít nhất 1 nhiệm vụ học tập cốt lõi của bài học phù hợp với năng lực cá nhân.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Học sinh khuyết tật thực hành được kỹ năng cơ bản, kỹ năng tự phục vụ hoặc tham gia hợp tác, giao tiếp đơn giản cùng các bạn trong các hoạt động của bài học.</font></p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">3. Nội dung tích hợp</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>- Tích hợp ANQP (theo Thông tư 08/BGDĐT): </strong>Rèn tính kỉ luật, tác phong nghiêm túc trong giờ học; giáo dục ý thức giữ gìn vệ sinh lớp học, nơi công cộng; bồi dưỡng tinh thần đoàn kết, hợp tác, giúp đỡ bạn bè khi thực hành.</font></p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">II. ĐỒ DÙNG DẠY HỌC</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">1. Giáo viên</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Góc trưng bày sản phẩm.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">2. Học sinh</font></strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Sản phẩm đang thực hiện từ tiết 2, 3.</font></p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong><font size="4">III. CÁC HOẠT ĐỘNG DẠY HỌC CHỦ YẾU</font></strong></p><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:305.0pt"><col style="width:162.5pt"></colgroup><tbody><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9D9D9"><p style="text-align:center;margin-bottom:0.0pt;line-height:1.25"><strong><font size="4">Hoạt động của giáo viên</font></strong></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9D9D9"><p style="text-align:center;margin-bottom:0.0pt;line-height:1.25"><strong><font size="4">Hoạt động của học sinh</font></strong></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:2.0pt;line-height:1.25"><strong><font size="4">1. Thực hành hoàn thiện</font></strong></p><p style="margin-bottom:3.0pt;line-height:1.25"><font size="4">GV ổn định tổ chức lớp, nhắc HS giữ trật tự, tác phong nghiêm túc khi vào tiết học (tích hợp ANQP: rèn tính kỉ luật).</font></p><p style="margin-bottom:3.0pt;line-height:1.25"><font size="4">GV hỗ trợ HS hoàn thiện sản phẩm chấm màu (tạo hình hoặc trang trí đồ vật).</font></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong><font size="4">Câu hỏi gợi mở:</font></strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><font size="4">+ Sản phẩm của em còn cần thêm chấm màu ở chỗ nào để đẹp và đầy đủ hơn?</font></em></p><p style="margin-bottom:0.0pt;line-height:1.25"><font size="4"><strong>Kết luận: </strong>Hoàn thiện thêm các chi tiết nhỏ sẽ giúp sản phẩm của em đẹp và sinh động hơn.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25"><font size="4">- Hoàn thiện sản phẩm.</font></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:2.0pt;line-height:1.25"><strong><font size="4">2. Vận dụng – Trưng bày</font></strong></p><p style="margin-bottom:3.0pt;line-height:1.25"><font size="4">GV tổ chức trưng bày, mời HS giới thiệu sản phẩm.</font></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong><font size="4">Câu hỏi gợi mở:</font></strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><font size="4">+ Sản phẩm của em là hình gì? Em dùng những màu nào?</font></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><font size="4">+ Trong sản phẩm của em, chấm màu nào đậm nhất, chấm nào nhạt nhất?</font></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em><font size="4">+ Em thích sản phẩm nào của bạn nhất? Vì sao?</font></em></p><p style="margin-bottom:0.0pt;line-height:1.25"><font size="4"><strong>Kết luận: </strong>GV nhận xét, khen ngợi các sản phẩm sáng tạo, đẹp mắt; dặn dò chuẩn bị cho Chủ đề 3: Nét vẽ của em.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25"><font size="4">- Trưng bày, giới thiệu, nhận xét sản phẩm.</font></p></td></tr></tbody></table><p style="margin-bottom:6.0pt;text-indent:28.4pt"><strong><font size="4">IV. ĐIỀU CHỈNH SAU BÀI DẠY</font></strong></p><p style="margin-bottom:6.0pt;text-indent:28.4pt"><font size="4">.........................................................................................................................</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><font size="4">&nbsp;</font></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong><font size="4">KHỐI 2</font></strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong><font size="4">Tuần 5</font></strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong><font size="4">CHỦ ĐỀ 10: ĐỒ CHƠI TỪ TẠO HÌNH CON VẬT</font></strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong><font size="4">(Tiết 4/4)</font></strong></p><p style="margin-bottom:1.0pt;text-indent:28.4pt"><font size="4">Thời gian thực hiện:</font></p><p style="margin-bottom:1.0pt;text-indent:28.4pt"><font size="4">06/10/2026 - Lớp 2D</font></p><p style="margin-bottom:1.0pt;text-indent:28.4pt"><font size="4">07/10/2026 - Lớp 2B2</font></p><p style="margin-bottom:1.0pt;text-indent:28.4pt"><font size="4">08/10/2026 - Lớp 2B1</font></p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong><font size="4">I. YÊU CẦU CẦN ĐẠT</font></strong></p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong><font size="4">1. Năng lực mĩ thuật</font></strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Quan sát và nhận thức thẩm mĩ: Nhận biết đầy đủ tạo hình được con vật yêu thích bằng hình thức nặn, xé dán hoặc từ vật liệu tái sử dụng để làm đồ chơi; chỉ ra được yếu tố tạo hình (hình khối, đường nét đặc trưng con vật, màu sắc) trong sản phẩm của chủ đề.</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Sáng tạo và ứng dụng thẩm mĩ: Biết sử dụng yếu tố tạo hình (hình khối, đường nét đặc trưng con vật, màu sắc) theo nguyên lí cân đối, hài hoà để thực hành, sáng tạo sản phẩm về chủ đề "Đồ chơi từ tạo hình con vật" bằng chất liệu: đất nặn, giấy màu, vật liệu tái chế (vỏ hộp, chai nhựa, bìa cứng), hồ dán, kéo.</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Phân tích và đánh giá thẩm mĩ: Biết nhận xét, chia sẻ cảm nhận về sản phẩm của mình và của bạn (thích chi tiết, màu sắc nào, vì sao).</font></p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong><font size="4">2. Năng lực chung</font></strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Tự chủ và tự học: Chủ động chuẩn bị đồ dùng học tập cho tiết học.</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Giao tiếp và hợp tác: Biết trao đổi, chia sẻ ý tưởng cùng bạn trong quá trình quan sát, thực hành.</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Giải quyết vấn đề và sáng tạo: Biết tự tìm cách khắc phục khó khăn đơn giản trong khi thực hành để hoàn thiện sản phẩm.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4"><strong>Đối với học sinh khuyết tật</strong>: </font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Học sinh khuyết tật nắm được một số kiến thức cơ bản, tối thiểu hoặc hoàn thành ít nhất 1 nhiệm vụ học tập cốt lõi của bài học phù hợp với năng lực cá nhân.</font></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><font size="4">- Học sinh khuyết tật thực hành được kỹ năng cơ bản, kỹ năng tự phục vụ hoặc tham gia hợp tác, giao tiếp đơn giản cùng các bạn trong các hoạt động của bài học.</font></p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong><font size="4">3. Phẩm chất</font></strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Chăm chỉ (kiên trì tạo hình); Trách nhiệm (giữ gìn, tái sử dụng vật liệu, bảo vệ môi trường).</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">Tích hợp: Đạo đức Bác Hồ: Thói quen ngăn nắp, giữ gìn – HS rèn tính cẩn thận, biết bảo quản, sắp xếp gọn gàng đồ dùng học tập sau giờ thực hành.</font></p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong><font size="4">II. ĐỒ DÙNG DẠY HỌC</font></strong></p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><font size="4">1. Giáo viên</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Hình ảnh/sản phẩm minh hoạ chủ đề "Đồ chơi từ tạo hình con vật"; đất nặn, giấy màu, vật liệu tái chế (vỏ hộp, chai nhựa, bìa cứng), hồ dán, kéo.</font></p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><font size="4">2. Học sinh</font></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt"><font size="4">- Vở/giấy vẽ, đất nặn, giấy màu, vật liệu tái chế (vỏ hộp, chai nhựa, bìa cứng), hồ dán, kéo, đồ dùng học tập môn Mĩ thuật.</font></p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong><font size="4">III. CÁC HOẠT ĐỘNG DẠY HỌC CHỦ YẾU</font></strong></p><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:340.0pt"><col style="width:130.0pt"></colgroup><tbody><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3"><p style="text-align:center;margin-bottom:3.0pt"><strong><font size="4">Hoạt động của giáo viên</font></strong></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3"><p style="text-align:center;margin-bottom:3.0pt"><strong><font size="4">Hoạt động của học sinh</font></strong></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong><font size="4">1. Mở đầu</font></strong></p><p style="margin-bottom:3.0pt"><font size="4">GV cho HS bày sản phẩm dở dang lên bàn, nhắc lại các bước đã thực hiện.</font></p><p style="margin-bottom:3.0pt"><font size="4">Câu hỏi gợi mở:</font></p><p style="margin-bottom:3.0pt"><font size="4">+ Sản phẩm của em đến nay đã thực hiện được những phần nào?</font></p><p style="margin-bottom:3.0pt"><font size="4">Kết luận: Hôm nay chúng ta sẽ hoàn thiện sản phẩm của chủ đề.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><font size="4">- Trình bày sản phẩm dở dang, nhắc lại các bước đã làm.</font></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong><font size="4">2. Khám phá - Hoàn thiện sản phẩm - tiêu chí đánh giá (Tích hợp: Đạo đức Bác Hồ)</font></strong></p><p style="margin-bottom:3.0pt"><font size="4">GV giới thiệu một số sản phẩm hoàn chỉnh mẫu (nếu có) và tiêu chí đánh giá sản phẩm.</font></p><p style="margin-bottom:3.0pt"><font size="4">Câu hỏi gợi mở:</font></p><p style="margin-bottom:3.0pt"><font size="4">+ Một sản phẩm đẹp cần có hình ảnh rõ, màu sắc như thế nào?</font></p><p style="margin-bottom:3.0pt"><font size="4">Kết luận: Sản phẩm cần có hình ảnh rõ, màu sắc hài hoà, có sáng tạo riêng.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><font size="4">- Quan sát, ghi nhớ tiêu chí đánh giá.</font></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong><font size="4">3. Thực hành - Hoàn thiện sản phẩm "Đồ chơi từ tạo hình con vật"</font></strong></p><p style="margin-bottom:3.0pt"><font size="4">GV cho HS tiếp tục thực hành, chỉnh sửa, hoàn thiện sản phẩm bằng chất liệu: đất nặn, giấy màu, vật liệu tái chế (vỏ hộp, chai nhựa, bìa cứng), hồ dán, kéo; quan sát, hỗ trợ HS còn lúng túng.</font></p><p style="margin-bottom:3.0pt"><font size="4">Câu hỏi gợi mở:</font></p><p style="margin-bottom:3.0pt"><font size="4">+ Em cần thêm chi tiết, màu sắc nào để sản phẩm đẹp và hoàn chỉnh hơn?</font></p><p style="margin-bottom:3.0pt"><font size="4">Kết luận: Cần cẩn thận, giữ vệ sinh trong khi hoàn thiện sản phẩm.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><font size="4">- Hoàn thiện sản phẩm theo hướng dẫn.</font></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong><font size="4">4. Vận dụng</font></strong></p><p style="margin-bottom:3.0pt"><font size="4">GV tổ chức HS trưng bày sản phẩm theo nhóm/cá nhân; mời HS giới thiệu sản phẩm trước lớp.</font></p><p style="margin-bottom:3.0pt"><font size="4">Câu hỏi gợi mở:</font></p><p style="margin-bottom:3.0pt"><font size="4">+ Em thích nội dung, hình ảnh hay màu sắc nào trong sản phẩm của bạn? Vì sao?</font></p><p style="margin-bottom:3.0pt"><font size="4">Kết luận: Cả lớp đã hoàn thành chủ đề "Đồ chơi từ tạo hình con vật" với nhiều sản phẩm đẹp, sáng tạo.</font></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><font size="4">- Trưng bày, giới thiệu, nhận xét sản phẩm của mình và của bạn.</font></p></td></tr></tbody></table><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong><font size="4">IV. ĐIỀU CHỈNH SAU BÀI DẠY</font></strong></p><p style="text-align:justify;margin-bottom:5.0pt;text-indent:28.4pt"><font size="4">.........................................................................................................................</font></p><p style="text-align:justify;margin-bottom:5.0pt;text-indent:28.4pt"><font size="4">.........................................................................................................................</font></p><p><font size="4">&nbsp;</font></p></div><div class="doc-footer" style="text-align:center;"><font size="4">Trang 1</font></div></section><section class="doc-page" contenteditable="true" spellcheck="false" style="width: 210.06mm; min-height: 296.93mm; padding: 20mm 20mm 20mm 30mm;"><div class="doc-body"><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong>KHỐI 3</strong></p><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong>Tuần 5</strong></p><p style="text-align:center;margin-bottom:2.0pt;line-height:1.25"><strong>CHỦ ĐỀ 3: MÀU SẮC EM YÊU</strong></p><p style="text-align:center;margin-bottom:2.0pt;line-height:1.25"><em>(Tiết 2/3)</em></p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt"><strong>Thời gian thực hiện: </strong></p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt">05/10/2026 - Lớp 3B1</p><p style="margin-bottom:1.0pt;line-height:1.25;text-indent:28.4pt">06/10/2026 - Lớp 3D, 3B2</p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong>I. YÊU CẦU CẦN ĐẠT</strong></p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong>1. Năng lực</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>a) Năng lực đặc thù (Mĩ thuật)</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Quan sát và nhận thức thẩm mĩ: </strong>Phân biệt được màu đậm, màu nhạt.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Sáng tạo và ứng dụng thẩm mĩ: </strong>Biết cách tìm ý tưởng thể hiện SPMT sử dụng màu cơ bản, màu thứ cấp, màu đậm – nhạt. Biết sử dụng chất liệu phù hợp trong thực hành (màu nước, sáp màu, giấy màu).</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Phân tích và đánh giá thẩm mĩ: </strong>Bước đầu biết chia sẻ cảm nhận, nhận xét đơn giản về sản phẩm mĩ thuật của mình và của bạn liên quan đến "Màu sắc em yêu".</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>b) Năng lực chung</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Tự chủ và tự học: </strong>Chủ động quan sát, tìm hiểu nội dung liên quan đến "Màu sắc em yêu".</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Giao tiếp và hợp tác: </strong>Biết lắng nghe, trao đổi, chia sẻ cùng bạn trong quá trình quan sát, thực hành.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Giải quyết vấn đề và sáng tạo: </strong>Bước đầu biết vận dụng kiến thức, kĩ năng đã học để giải quyết nhiệm vụ thực hành theo cách riêng của mình.</p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong>2. Phẩm chất</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Chăm chỉ: </strong>Tích cực quan sát, tham gia các hoạt động học tập.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Trách nhiệm: </strong>Có ý thức giữ gìn, bảo quản đồ dùng học tập và giữ vệ sinh lớp học.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>Đối với học sinh khuyết tật</strong>: </p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Học sinh khuyết tật nắm được một số kiến thức cơ bản, tối thiểu hoặc hoàn thành ít nhất 1 nhiệm vụ học tập cốt lõi của bài học phù hợp với năng lực cá nhân.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Học sinh khuyết tật thực hành được kỹ năng cơ bản, kỹ năng tự phục vụ hoặc tham gia hợp tác, giao tiếp đơn giản cùng các bạn trong các hoạt động của bài học.</p><p style="margin-bottom:4.5pt;line-height:1.25;text-indent:28.4pt"><strong>3. Nội dung tích hợp</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>- Tích hợp ANQP (theo Thông tư 08/BGDĐT): </strong>Rèn tính kỉ luật, tác phong nghiêm túc trong giờ học; giáo dục ý thức giữ gìn vệ sinh lớp học, nơi công cộng; bồi dưỡng tinh thần đoàn kết, hợp tác, giúp đỡ bạn bè khi thực hành.</p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong>II. ĐỒ DÙNG DẠY HỌC</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>1. Giáo viên</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Một số tranh, ảnh có sử dụng màu đậm – nhạt rõ nét để minh hoạ.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>2. Học sinh</strong></p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Hộp màu, giấy vẽ, bút vẽ.</p><p style="margin-bottom:6.0pt;line-height:1.25;text-indent:28.4pt"><strong>III. CÁC HOẠT ĐỘNG DẠY HỌC CHỦ YẾU</strong></p><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:1541.5pt"><col style="width:42.0pt"></colgroup><tbody><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9D9D9"><p style="text-align:center;line-height:1.25"><strong>Hoạt động của giáo viên</strong></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9D9D9"><p style="text-align:center;line-height:1.25"><strong>Hoạt động của học sinh</strong></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:2.0pt;line-height:1.25"><strong>1. Mở đầu</strong></p><p style="margin-bottom:3.0pt;line-height:1.25">GV ổn định tổ chức lớp, nhắc HS giữ trật tự, tác phong nghiêm túc khi vào tiết học (tích hợp ANQP: rèn tính kỉ luật).</p><p style="margin-bottom:3.0pt;line-height:1.25">GV cho HS quan sát 2 mảng màu cùng một màu nhưng độ đậm nhạt khác nhau.</p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong>Câu hỏi gợi mở:</strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Hai mảng màu này có gì giống và khác nhau?</em></p><p style="line-height:1.25"><strong>Kết luận: </strong>Cùng một màu nhưng có thể pha đậm hơn hoặc nhạt hơn bằng cách thêm nhiều/ít nước hoặc pha thêm màu trắng/đen.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25">- Quan sát, so sánh, trả lời.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25"><strong>2. Khám phá</strong></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>Màu đậm, màu nhạt và tìm ý tưởng thể hiện</em></p><p style="margin-bottom:3.0pt;line-height:1.25">GV hướng dẫn cách tạo màu đậm (ít nước/pha thêm màu đen) và màu nhạt (nhiều nước/pha thêm màu trắng); cho HS xem tranh mẫu.</p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong>Câu hỏi gợi mở:</strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Ở bức tranh mẫu, chỗ nào dùng màu đậm, chỗ nào dùng màu nhạt? Vì sao hoạ sĩ lại làm như vậy?</em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Trong tranh phong cảnh, mảng màu đậm thường đặt ở cảnh gần hay cảnh xa, mảng màu nhạt đặt ở đâu để tạo cảm giác xa gần?</em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Em muốn vẽ chủ đề gì (phong cảnh, con vật, đồ vật...) bằng những màu sắc đã học?</em></p><p style="margin-bottom:3.0pt;line-height:1.25"><strong>Kết luận: </strong>Sử dụng màu đậm – nhạt hợp lí giúp bức tranh có chiều sâu, nổi bật hình ảnh chính. Em hãy chọn một chủ đề em yêu thích để thể hiện bằng màu cơ bản, màu thứ cấp và màu đậm – nhạt.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25">- Quan sát tranh mẫu, trả lời câu hỏi, chọn ý tưởng cho bài vẽ của mình.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25"><strong>3. Thực hành</strong></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>Vẽ tranh theo ý tưởng đã chọn</em></p><p style="margin-bottom:3.0pt;line-height:1.25">GV bao quát lớp, hướng dẫn từng HS phác thảo và tô màu theo ý tưởng.</p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong>Câu hỏi gợi mở:</strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Em sẽ dùng màu nào làm điểm nhấn chính cho bức tranh của mình?</em></p><p style="margin-bottom:3.0pt;line-height:1.25"><strong>Kết luận: </strong>Mỗi bức tranh nên có một màu chủ đạo và có sự kết hợp đậm – nhạt để tạo điểm nhấn, giúp tranh sinh động hơn.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25">- Thực hành phác thảo và tô màu bài vẽ.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25"><strong>4. Vận dụng</strong></p><p style="margin-bottom:3.0pt;line-height:1.25">GV nhận xét nhanh, dặn dò hoàn thiện sản phẩm ở tiết sau.</p><p style="margin-bottom:3.0pt;line-height:1.25"><em><strong>Câu hỏi gợi mở:</strong></em></p><p style="margin-bottom:3.0pt;line-height:1.25"><em>+ Em còn muốn chỉnh sửa, thêm chi tiết gì cho bức tranh của mình ở tiết sau?</em></p><p style="margin-bottom:3.0pt;line-height:1.25"><strong>Kết luận: </strong>Tiết sau các em sẽ hoàn thiện sản phẩm và cùng trưng bày, chia sẻ.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt;line-height:1.25">- Lắng nghe, ghi nhớ.</p></td></tr></tbody></table><p style="margin-top:6.0pt;margin-bottom:0.0pt;line-height:1.00;text-indent:28.4pt"><strong>IV. ĐIỀU CHỈNH SAU BÀI DẠY</strong></p><p style="margin-bottom:0.0pt;line-height:1.00;text-indent:28.4pt">.........................................................................................................................</p><p style="margin-bottom:0.0pt;line-height:1.00;text-indent:28.4pt">.........................................................................................................................</p><p style="text-align:center"><strong>KHỐI 4</strong></p></div><div class="doc-footer" style="text-align:center;">Trang 2</div></section><section class="doc-page" contenteditable="true" spellcheck="false" style="width: 210.06mm; min-height: 296.93mm; padding: 20mm 20mm 20mm 30mm;"><div class="doc-body"><p style="text-align:center;margin-bottom:2.0pt"><strong>Tuần 5</strong></p><p style="text-align:center;margin-top:6.0pt;margin-bottom:6.0pt"><strong>CHỦ ĐỀ 2: MỘT SỐ DẠNG KHÔNG GIAN TRONG TRANH DÂN GIAN VIỆT NAM</strong></p><p style="text-align:center;margin-bottom:5.0pt"><strong>(Tiết 1/4)</strong></p><p style="text-indent:28.4pt">Thời gian thực hiện: </p><p style="text-indent:28.4pt">05/10/2026 - Lớp 4B1        </p><p style="text-indent:28.4pt">08/10/2026 - Lớp 4D, 4B2</p><p style="margin-top:6.0pt;margin-bottom:6.0pt;text-indent:28.4pt"><strong>I. YÊU CẦU CẦN ĐẠT</strong></p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>1. Năng lực đặc thù (môn Mĩ thuật)</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Quan sát và nhận thức thẩm mĩ: Nhận biết được đường nét, mảng hình, màu sắc, độ đậm nhạt trong tranh, ảnh, sản phẩm mĩ thuật liên quan đến chủ đề "Một số dạng không gian trong tranh dân gian Việt Nam".</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Sáng tạo và ứng dụng thẩm mĩ: Bước đầu hình thành ý tưởng, lựa chọn hình ảnh tiêu biểu, phác thảo bố cục (mảng chính - mảng phụ) cho sản phẩm của mình.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Phân tích và đánh giá thẩm mĩ: Nêu được cảm nhận ban đầu về vẻ đẹp, nội dung của hình ảnh, sản phẩm mĩ thuật đã quan sát.</p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>2. Năng lực chung</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Tự chủ và tự học: Chủ động quan sát, tìm hiểu nội dung bài học, chuẩn bị đồ dùng học tập đầy đủ.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Giao tiếp và hợp tác: Biết trao đổi, chia sẻ ý kiến, lắng nghe góp ý của bạn và giáo viên trong quá trình học tập.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Giải quyết vấn đề và sáng tạo: Vận dụng kiến thức, kĩ năng đã học để giải quyết nhiệm vụ thực hành, đề xuất ý tưởng sáng tạo của riêng mình.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt"><strong>Đối với học sinh khuyết tật</strong>: </p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Học sinh khuyết tật nắm được một số kiến thức cơ bản, tối thiểu hoặc hoàn thành ít nhất 1 nhiệm vụ học tập cốt lõi của bài học phù hợp với năng lực cá nhân.</p><p style="margin-bottom:4.0pt;line-height:1.25;text-indent:28.4pt">- Học sinh khuyết tật thực hành được kỹ năng cơ bản, kỹ năng tự phục vụ hoặc tham gia hợp tác, giao tiếp đơn giản cùng các bạn trong các hoạt động của bài học.</p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>3. Phẩm chất chủ yếu</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Chăm chỉ: Kiên trì, cố gắng hoàn thành nhiệm vụ thực hành trong tiết học.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Trách nhiệm: Có ý thức giữ gìn, bảo quản đồ dùng học tập và sản phẩm của mình, của nhóm.</p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>Tích hợp: Tích hợp AI 4.A1.2</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Hiểu AI chỉ là công cụ hỗ trợ gợi ý ý tưởng chứ không thể thay thế tư duy sáng tạo nghệ thuật của con người.</p><p style="margin-top:6.0pt;margin-bottom:6.0pt;text-indent:28.4pt"><strong>II. ĐỒ DÙNG DẠY HỌC</strong></p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>1. Giáo viên</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Hình ảnh, video clip, sản phẩm mĩ thuật mẫu liên quan đến nội dung bài học.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Giấy A3, bảng phụ, phiếu học tập (nếu cần).</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Máy tính/ti vi có kết nối Internet, phần mềm/ứng dụng hỗ trợ (nếu có), dưới sự hướng dẫn và giám sát của giáo viên.</p><p style="margin-bottom:2.0pt;text-indent:28.4pt"><strong>2. Học sinh</strong></p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- SGK Mĩ thuật 4, Vở thực hành Mĩ thuật 4.</p><p style="margin-bottom:3.0pt;text-indent:28.4pt">- Bút chì, tẩy, màu vẽ (sáp màu/màu nước), giấy vẽ, kéo, hồ dán.</p><p style="margin-top:6.0pt;margin-bottom:6.0pt;text-indent:28.4pt"><strong>III. CÁC HOẠT ĐỘNG DẠY HỌC CHỦ YẾU</strong></p><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:310.0pt"><col style="width:160.0pt"></colgroup><tbody><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:0.0pt"><strong>Hoạt động của giáo viên</strong></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:0.0pt"><strong>Hoạt động của học sinh</strong></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:2.0pt"><strong>1. Mở đầu</strong></p><p style="margin-bottom:3.0pt">GV tổ chức khởi động (trò chơi/hát/xem nhanh một số hình ảnh) để dẫn dắt vào nội dung tiết học.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở: Em đã biết/nhớ được gì về chủ đề "Một số dạng không gian trong tranh dân gian Việt Nam" (qua tiết trước hoặc qua thực tế)?</p><p style="margin-bottom:3.0pt">Kết luận: Dẫn dắt HS vào nội dung, mục tiêu của tiết học hôm nay.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:3.0pt">Tham gia khởi động, trả lời câu hỏi, chia sẻ hiểu biết của bản thân.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:2.0pt"><strong>2. Khám phá</strong></p><p style="margin-bottom:3.0pt">GV cho HS quan sát tranh, ảnh, sản phẩm mĩ thuật liên quan đến chủ đề "Một số dạng không gian trong tranh dân gian Việt Nam".</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở: Hình ảnh chính được vẽ bằng đường nét như thế nào (thẳng, cong, đứt đoạn)? Mảng hình chính và mảng hình phụ được sắp xếp ở đâu để bố cục cân bằng? Gam màu chủ đạo là đậm hay nhạt?</p><p style="margin-bottom:3.0pt">Tích hợp Tích hợp AI 4.A1.2: Hiểu AI chỉ là công cụ hỗ trợ gợi ý ý tưởng chứ không thể thay thế tư duy sáng tạo nghệ thuật của con người.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở: Nếu dùng AI để tìm gợi ý về cách sắp xếp không gian trong tranh dân gian, em có nên sao chép y nguyên hình ảnh AI tạo ra không? Vì sao?</p><p style="margin-bottom:3.0pt">Kết luận: AI chỉ là công cụ gợi ý ý tưởng; sự sáng tạo, cảm xúc và dấu ấn cá nhân trong tác phẩm mĩ thuật vẫn phải do chính em thể hiện.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:3.0pt">Quan sát, trả lời câu hỏi, trao đổi, ghi nhớ nội dung chính.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:2.0pt"><strong>3. Thực hành</strong></p><p style="margin-bottom:3.0pt">GV hướng dẫn HS phác thảo ý tưởng ban đầu bằng nét chì, sắp xếp mảng chính - mảng phụ để tạo bố cục cân bằng.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở: Em đặt hình ảnh chính ở vị trí nào trong tờ giấy để bức tranh cân đối? Hình ảnh phụ nào sẽ hỗ trợ làm rõ nội dung chủ đề?</p><p style="margin-bottom:3.0pt">GV quan sát, gợi ý, động viên HS hoàn thiện sản phẩm theo khả năng và ý tưởng riêng.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:3.0pt">Thực hành cá nhân/nhóm theo hướng dẫn; trao đổi, hỗ trợ bạn trong quá trình thực hành.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:2.0pt"><strong>4. Vận dụng</strong></p><p style="margin-bottom:3.0pt">GV nhận xét nhanh một số sản phẩm, dặn dò HS tiếp tục hoàn thiện ở tiết sau.</p><p style="margin-bottom:3.0pt">Kết luận: Khen ngợi, động viên HS; dặn dò chuẩn bị đồ dùng cho tiết học sau.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;border-top:1px solid #999999;border-right:1px solid #999999;border-bottom:1px solid #999999;border-left:1px solid #999999"><p style="margin-bottom:3.0pt">Trưng bày, giới thiệu, chia sẻ cảm nhận về sản phẩm; lắng nghe, ghi nhớ dặn dò.</p></td></tr></tbody></table><p style="margin-top:6.0pt;margin-bottom:6.0pt;text-indent:28.4pt"><strong>IV. ĐIỀU CHỈNH SAU BÀI DẠY</strong></p><p style="margin-bottom:4.0pt;text-indent:28.4pt">.........................................................................................................................</p><p style="margin-bottom:4.0pt;text-indent:28.4pt">.........................................................................................................................</p><p>&nbsp;</p></div><div class="doc-footer" style="text-align:center;">Trang 3</div></section><section class="doc-page" contenteditable="true" spellcheck="false" style="width: 210.06mm; min-height: 296.93mm; padding: 20mm 20mm 20mm 30mm;"><div class="doc-body"><p style="text-align:center;margin-top:8.0pt;margin-bottom:6.0pt"><strong>KHỐI 5</strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong>Tuần 5</strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong>CHỦ ĐỀ 2: HÌNH TƯỢNG ANH HÙNG DÂN TỘC TRONG MĨ THUẬT TẠO HÌNH VIỆT NAM</strong></p><p style="text-align:center;margin-bottom:2.0pt"><strong>(Tiết 1/4)</strong></p><p style="margin-bottom:1.0pt;text-indent:28.4pt">Thời gian thực hiện:</p><p style="margin-bottom:1.0pt;text-indent:28.4pt">05/10/2026 - Lớp 5B1</p><p style="margin-bottom:1.0pt;text-indent:28.4pt">08/10/2026 - Lớp 5D, 5B2</p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong>I. YÊU CẦU CẦN ĐẠT</strong></p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong>1. Năng lực mĩ thuật</strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Quan sát và nhận thức thẩm mĩ: Nêu được tên chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam"; bước đầu cảm nhận được vẻ đẹp hình tượng anh hùng dân tộc qua các tác phẩm mĩ thuật tạo hình (tượng đài, tranh cổ động, phù điêu) và vẽ/nặn/xé dán lại hình tượng anh hùng dân tộc yêu thích.</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Sáng tạo và ứng dụng thẩm mĩ: Vận dụng yếu tố tạo hình (hình mảng nhân vật, đường nét diễn tả tư thế - động tác, đậm nhạt tạo khối) và nguyên lí tạo hình (nhấn mạnh nhân vật trung tâm, tương phản đậm - nhạt) để thực hành, sáng tạo sản phẩm về chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam" bằng chất liệu: giấy vẽ, màu sáp/màu nước, đất nặn, tư liệu ảnh lịch sử sưu tầm.</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Phân tích và đánh giá thẩm mĩ: Biết nhận xét, chia sẻ cảm nhận về sản phẩm của mình và của bạn dựa trên yếu tố, nguyên lí tạo hình đã sử dụng (nhấn mạnh nhân vật trung tâm, tương phản đậm - nhạt).</p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong>2. Năng lực chung</strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Tự chủ và tự học: Chủ động chuẩn bị đồ dùng học tập, tìm hiểu tư liệu, hình ảnh liên quan đến chủ đề.</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Giao tiếp và hợp tác: Biết trao đổi, chia sẻ ý tưởng, hợp tác cùng bạn trong quá trình quan sát, thực hành.</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Giải quyết vấn đề và sáng tạo: Biết phát hiện, điều chỉnh, khắc phục khó khăn nảy sinh trong quá trình thực hành để hoàn thiện sản phẩm.</p><p style="margin-top:4.0pt;margin-bottom:2.0pt;text-indent:28.4pt"><strong>3. Phẩm chất</strong></p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Yêu nước (tự hào truyền thống dân tộc); Trách nhiệm (biết ơn thế hệ đi trước).</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">Tích hợp: GDĐP: Khắc họa hình tượng các chiến sĩ cách mạng kiên trung qua Di tích lịch sử Nhà tù Chợ Chu (huyện Định Hóa).</p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong>II. ĐỒ DÙNG DẠY HỌC</strong></p><p style="margin-bottom:2.0pt;text-indent:28.4pt">1. Giáo viên</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Hình ảnh/sản phẩm minh hoạ chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam"; giấy vẽ, màu sáp/màu nước, đất nặn, tư liệu ảnh lịch sử sưu tầm.</p><p style="margin-bottom:2.0pt;text-indent:28.4pt">2. Học sinh</p><p style="text-align:justify;margin-bottom:3.0pt;text-indent:28.4pt">- Vở/giấy vẽ, giấy vẽ, màu sáp/màu nước, đất nặn, tư liệu ảnh lịch sử sưu tầm, đồ dùng học tập môn Mĩ thuật.</p><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong>III. CÁC HOẠT ĐỘNG DẠY HỌC CHỦ YẾU</strong></p><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:340.0pt"><col style="width:130.0pt"></colgroup><tbody><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3"><p style="text-align:center;margin-bottom:3.0pt"><strong>Hoạt động của giáo viên</strong></p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top;background-color:#D9E2F3"><p style="text-align:center;margin-bottom:3.0pt"><strong>Hoạt động của học sinh</strong></p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong>1. Mở đầu</strong></p><p style="margin-bottom:3.0pt"><em>~5 phút</em></p><p style="margin-bottom:3.0pt">GV cho HS quan sát một số hình ảnh, sản phẩm mĩ thuật liên quan đến chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam", yêu cầu HS chỉ ra hình ảnh có nét đặc trưng riêng.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở:</p><p style="margin-bottom:3.0pt">+ Em ấn tượng với hình ảnh nào nhất? Vì sao?</p><p style="margin-bottom:3.0pt">+ Em có nhận ra yếu tố tạo hình nào (hình mảng nhân vật...) được thể hiện rõ trong hình ảnh này không?</p><p style="margin-bottom:3.0pt">Kết luận: Xung quanh chúng ta có nhiều hình ảnh, sản phẩm đẹp liên quan đến chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam", được tạo nên từ những yếu tố tạo hình quen thuộc.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt">- Quan sát, trả lời câu hỏi.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong>2. Khám phá</strong></p><p style="margin-bottom:3.0pt"><em>Tìm hiểu về chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam" (Tích hợp: GDĐP)</em></p><p style="margin-bottom:3.0pt"><em>~8 - 10 phút</em></p><p style="margin-bottom:3.0pt">GV yêu cầu HS quan sát kĩ hình ảnh/sản phẩm mẫu, chỉ ra mảng chính - mảng phụ trong bố cục, cách sử dụng yếu tố hình mảng nhân vật, đường nét diễn tả tư thế - động tác, đậm nhạt tạo khối và nguyên lí nhấn mạnh nhân vật trung tâm, tương phản đậm - nhạt.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở:</p><p style="margin-bottom:3.0pt">+ Mảng chính (hình ảnh trọng tâm) được đặt ở vị trí nào trong bố cục? Vì sao đặt như vậy?</p><p style="margin-bottom:3.0pt">+ Người vẽ đã dùng yếu tố nào trong số hình mảng nhân vật, đường nét diễn tả tư thế - động tác, đậm nhạt tạo khối để làm nổi bật nội dung?</p><p style="margin-bottom:3.0pt">+ Màu sắc trong hình ảnh thuộc gam màu nóng hay lạnh? Có chỗ nào tương phản đậm - nhạt rõ rệt không?</p><p style="margin-bottom:3.0pt">Kết luận: Để thể hiện chủ đề "Hình tượng anh hùng dân tộc trong mĩ thuật tạo hình Việt Nam", cần chú ý cảm nhận được vẻ đẹp hình tượng anh hùng dân tộc qua các tác phẩm mĩ thuật tạo hình (tượng đài, tranh cổ động, phù điêu) và vẽ/nặn/xé dán lại hình tượng anh hùng dân tộc yêu thích, biết sắp xếp mảng chính - phụ theo nguyên lí nhấn mạnh nhân vật trung tâm, tương phản đậm - nhạt.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt">- Quan sát, thảo luận nhóm đôi, chỉ ra mảng chính - phụ, yếu tố tạo hình, trả lời câu hỏi.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong>3. Thực hành</strong></p><p style="margin-bottom:3.0pt"><em>Thử nghiệm ban đầu</em></p><p style="margin-bottom:3.0pt"><em>~18 - 20 phút</em></p><p style="margin-bottom:3.0pt">GV hướng dẫn HS phác mảng chính trước (chiếm diện tích lớn, đặt lệch tâm hoặc theo tỉ lệ hợp lí), sau đó vẽ thêm mảng phụ; thực hành bằng chất liệu: giấy vẽ, màu sáp/màu nước, đất nặn, tư liệu ảnh lịch sử sưu tầm.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở:</p><p style="margin-bottom:3.0pt">+ Em định đặt mảng chính của mình ở đâu trên tờ giấy? Mảng phụ sẽ hỗ trợ, làm nền như thế nào?</p><p style="margin-bottom:3.0pt">Kết luận: Cần phác mảng chính trước để xác định bố cục cân đối, sau đó mới thêm chi tiết, màu sắc.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt">- Thực hành cá nhân/nhóm: phác mảng chính - phụ, chọn chất liệu.</p></td></tr><tr><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt"><strong>4. Vận dụng</strong></p><p style="margin-bottom:3.0pt"><em>~5 phút</em></p><p style="margin-bottom:3.0pt">GV cho HS chia sẻ dự kiến màu sắc, chất liệu sẽ hoàn thiện ở tiết học sau.</p><p style="margin-bottom:3.0pt">Câu hỏi gợi mở:</p><p style="margin-bottom:3.0pt">+ Em dự định phối những màu nào để làm nổi bật mảng chính của sản phẩm?</p><p style="margin-bottom:3.0pt">Kết luận: Cần giữ gìn sản phẩm dở dang, chuẩn bị đầy đủ đồ dùng cho tiết học sau.</p></td><td style="border:1px solid #000000;padding:4pt 6pt;vertical-align:top"><p style="margin-bottom:3.0pt">- Chia sẻ dự kiến, lắng nghe dặn dò.</p></td></tr></tbody></table><p style="margin-top:10.0pt;margin-bottom:5.0pt;text-indent:28.4pt"><strong>IV. ĐIỀU CHỈNH SAU BÀI DẠY</strong></p><p>.........................................................................................................................</p><p>PHÊ DUYỆT TỔ CHUYÊN MÔN                 NGƯỜI SOẠN</p></div><div class="doc-footer" style="text-align:center;">Trang 4</div></section></div>
+        </div>
+    </main>
+
+    <!-- 6. THANH TRẠNG THÁI -->
+    <footer class="status-bar">
+        <div class="status-group">
+            <span id="stat-pages">Trang: 4</span>
+            <span id="stat-words">4300 từ</span>
+            <span id="stat-chars" class="hide-sm">20511 ký tự</span>
+            <span id="stat-mode" style="color:#185ABD;font-weight:600;">Đang sửa trực tiếp bản gốc</span>
+            <span id="stat-save" class="hide-sm">Sẵn sàng</span>
+        </div>
+        <div class="zoom-control">
+            <button class="zoom-btn" onclick="setZoom(currentZoom - 10)" title="Thu nhỏ">−</button>
+            <input type="range" id="zoom-slider" min="50" max="200" value="100" oninput="setZoom(this.value)">
+            <button class="zoom-btn" onclick="setZoom(currentZoom + 10)" title="Phóng to">+</button>
+            <span id="zoom-label" style="width:38px;text-align:right;font-weight:600;">100%</span>
+        </div>
+    </footer>
+
+    <!-- Hộp thoại Tìm & Thay thế -->
+    <div id="find-dialog" class="floating-dialog">
+        <div class="dialog-header">
+            <span>Tìm kiếm &amp; Thay thế</span>
+            <button class="btn-secondary" style="padding:2px 6px;" onclick="closeDialog('find-dialog')">✕</button>
+        </div>
+        <input id="find-input" class="dialog-input" type="text" placeholder="Nhập từ khóa cần tìm...">
+        <input id="replace-input" class="dialog-input" type="text" placeholder="Thay thế bằng...">
+        <div class="dialog-actions">
+            <button class="btn-secondary" onclick="findNext()">Tìm tiếp</button>
+            <button class="btn-primary" onclick="replaceAll()">Thay thế tất cả</button>
+        </div>
+    </div>
+
+    <!-- Hộp thoại Chèn bảng -->
+    <div id="table-dialog" class="floating-dialog">
+        <div class="dialog-header">
+            <span>Chèn bảng mới</span>
+            <button class="btn-secondary" style="padding:2px 6px;" onclick="closeDialog('table-dialog')">✕</button>
+        </div>
+        <label style="font-size:12px;">Số hàng:</label>
+        <input id="table-rows" class="dialog-input" type="number" min="1" max="30" value="3">
+        <label style="font-size:12px;">Số cột:</label>
+        <input id="table-cols" class="dialog-input" type="number" min="1" max="15" value="3">
+        <div class="dialog-actions">
+            <button class="btn-secondary" onclick="closeDialog('table-dialog')">Hủy</button>
+            <button class="btn-primary" onclick="confirmInsertTable()">Chèn bảng</button>
+        </div>
+    </div>
+
+    <!-- Hộp thoại Chèn liên kết -->
+    <div id="link-dialog" class="floating-dialog">
+        <div class="dialog-header">
+            <span>Chèn liên kết (URL)</span>
+            <button class="btn-secondary" style="padding:2px 6px;" onclick="closeDialog('link-dialog')">✕</button>
+        </div>
+        <input id="link-url" class="dialog-input" type="url" placeholder="https://example.com">
+        <div class="dialog-actions">
+            <button class="btn-secondary" onclick="closeDialog('link-dialog')">Hủy</button>
+            <button class="btn-primary" onclick="confirmInsertLink()">Chèn</button>
+        </div>
+    </div>
+
+    <!-- THANH CÔNG CỤ ĐỊNH DẠNG DƯỚI CÙNG CHO ĐIỆN THOẠI (Bottom Toolbar) -->
+    <nav id="mobile-toolbar" class="mobile-toolbar" aria-label="Công cụ định dạng nhanh">
+        <button class="m-btn m-btn-text" id="btn-mobile-fit" onclick="toggleMobileZoom()" title="Vừa màn hình / 100%">Vừa màn</button>
+        <span class="m-sep"></span>
+        <button class="m-btn" onclick="execCmd('undo')" title="Hoàn tác">↩</button>
+        <button class="m-btn" onclick="execCmd('redo')" title="Làm lại">↪</button>
+        <span class="m-sep"></span>
+        <button class="m-btn" style="font-weight:bold;" onclick="execCmd('bold')" title="Đậm">B</button>
+        <button class="m-btn" style="font-style:italic;font-family:serif;" onclick="execCmd('italic')" title="Nghiêng">I</button>
+        <button class="m-btn" style="text-decoration:underline;" onclick="execCmd('underline')" title="Gạch chân">U</button>
+        <div class="m-btn color-picker-wrap" title="Màu chữ">
+            <span style="font-weight:bold;border-bottom:3px solid #c00000;line-height:1;">A</span>
+            <input type="color" value="#c00000" onchange="execCmd('foreColor', this.value)">
+        </div>
+        <div class="m-btn color-picker-wrap" title="Tô màu nền">
+            <span style="background:#ffff00;padding:0 3px;font-size:12px;font-weight:bold;">ab</span>
+            <input type="color" value="#ffff00" onchange="execCmd('hiliteColor', this.value)">
+        </div>
+        <span class="m-sep"></span>
+        <button class="m-btn" onclick="execCmd('justifyLeft')" title="Căn trái">⯇</button>
+        <button class="m-btn" onclick="execCmd('justifyCenter')" title="Căn giữa">≡</button>
+        <button class="m-btn" onclick="execCmd('justifyRight')" title="Căn phải">⯈</button>
+        <button class="m-btn" onclick="execCmd('justifyFull')" title="Căn đều">☰</button>
+        <span class="m-sep"></span>
+        <button class="m-btn" onclick="execCmd('insertUnorderedList')" title="Danh sách chấm">•≡</button>
+        <button class="m-btn" onclick="execCmd('insertOrderedList')" title="Danh sách số">1≡</button>
+        <span class="m-sep"></span>
+        <button class="m-btn" onclick="document.getElementById('image-input').click()" title="Chèn ảnh">🖼️</button>
+        <button class="m-btn" onclick="openDialog('table-dialog')" title="Chèn bảng">▦</button>
+    </nav>
+
+    <!-- NGĂN KÉO MENU CHO ĐIỆN THOẠI (Bottom Sheet) -->
+    <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop" onclick="if(event.target === this) closeMobileSheet()">
+        <div class="mobile-sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">
+                <span>Tùy chọn tài liệu</span>
+                <button class="btn-secondary" style="padding:4px 10px;" onclick="closeMobileSheet()">Đóng</button>
+            </div>
+            <div class="sheet-grid">
+                <button class="sheet-item" onclick="closeMobileSheet(); createNewDocument();">
+                    <span class="glyph">📝</span><span>Tạo mới</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); openFileDialog();">
+                    <span class="glyph">📂</span><span>Mở tệp</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); openDialog('find-dialog');">
+                    <span class="glyph">🔍</span><span>Tìm &amp; Thay</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); exportDoc();">
+                    <span class="glyph">📘</span><span>Xuất .doc</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); exportHTML();">
+                    <span class="glyph">🌐</span><span>Xuất .html</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); exportTXT();">
+                    <span class="glyph">📃</span><span>Xuất .txt</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); window.print();">
+                    <span class="glyph">🖨️</span><span>In / PDF</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); toggleDarkMode();">
+                    <span class="glyph">🌙</span><span>Nền tối</span>
+                </button>
+                <button class="sheet-item" onclick="closeMobileSheet(); saveDraft(true);">
+                    <span class="glyph">💾</span><span>Lưu nháp</span>
+                </button>
+            </div>
+            <div style="font-size:12px;font-weight:600;color:#605e5c;">Bố cục trang</div>
+            <div class="sheet-layout-row">
+                <select onchange="document.getElementById('layout-margin').value=this.value; applyLayout();">
+                    <option value="normal">Lề: Thường</option>
+                    <option value="narrow">Lề: Hẹp</option>
+                    <option value="wide">Lề: Rộng</option>
+                </select>
+                <select onchange="document.getElementById('layout-orient').value=this.value; applyLayout();">
+                    <option value="portrait">Giấy: Dọc</option>
+                    <option value="landscape">Giấy: Ngang</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast thông báo -->
+    <div id="toast" class="toast">Đã bật Chế độ Chỉnh sửa trực tiếp trên bản gốc</div>
+
+    <script>
+        /* =====================================================================
+           1. KHỞI TẠO & QUẢN LÝ TRẠNG THÁI CHUNG
+           ===================================================================== */
+        const pagesContainer = document.getElementById('pages-container');
+        const zoomStage = document.getElementById('zoom-stage');
+        const rulerBar = document.getElementById('ruler-bar');
+        const rulerTrack = document.getElementById('ruler-track');
+        const docTitleInput = document.getElementById('doc-title');
+
+        let isEditMode = true;
+        let currentZoom = 100;
+        let toastTimer = null;
+        let saveTimer = null;
+        const STORAGE_KEY_HTML = 'word_zero_dep_html';
+        const STORAGE_KEY_TITLE = 'word_zero_dep_title';
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.ribbon-tab').forEach(el => {
+                el.classList.toggle('active', el.dataset.tab === tab);
+            });
+            document.querySelectorAll('.ribbon-panel').forEach(el => {
+                el.classList.toggle('active', el.id === 'panel-' + tab);
+            });
+        }
+
+        function openDialog(id) {
+            document.querySelectorAll('.floating-dialog').forEach(d => d.classList.remove('show'));
+            document.getElementById(id).classList.add('show');
+        }
+
+        function closeDialog(id) {
+            document.getElementById(id).classList.remove('show');
+        }
+
+        function setEditMode(editable) {
+            isEditMode = editable;
+            document.querySelectorAll('.doc-page').forEach(page => {
+                page.contentEditable = editable ? 'true' : 'false';
+            });
+            document.getElementById('btn-mode-edit').classList.toggle('active', editable);
+            document.getElementById('btn-mode-read').classList.toggle('active', !editable);
+            document.getElementById('stat-mode').textContent = editable
+                ? 'Đang sửa trực tiếp bản gốc'
+                : 'Chỉ đọc';
+            if (isMobileView() && !editable) {
+                fitToScreenWidth();
+            }
+            showToast(editable ? 'Đã bật Chế độ Chỉnh sửa trực tiếp trên bản gốc' : 'Đã chuyển sang Chế độ Đọc');
+        }
+
+        function isMobileView() {
+            return window.innerWidth <= 768;
+        }
+
+        function openMobileSheet() {
+            document.getElementById('mobile-sheet-backdrop').classList.add('show');
+        }
+
+        function closeMobileSheet() {
+            document.getElementById('mobile-sheet-backdrop').classList.remove('show');
+        }
+
+        let isFitWidth = false;
+
+        function fitToScreenWidth() {
+            const firstPage = pagesContainer.querySelector('.doc-page');
+            if (!firstPage) return;
+            const pageW = firstPage.offsetWidth || 794;
+            const availableW = Math.max(280, window.innerWidth - 16);
+            const scalePercent = Math.min(100, Math.max(35, Math.floor((availableW / pageW) * 100)));
+            isFitWidth = true;
+            setZoom(scalePercent);
+            const btn = document.getElementById('btn-mobile-fit');
+            if (btn) btn.textContent = '100%';
+        }
+
+        function toggleMobileZoom() {
+            const btn = document.getElementById('btn-mobile-fit');
+            if (isFitWidth) {
+                isFitWidth = false;
+                setZoom(100);
+                if (btn) btn.textContent = 'Vừa màn';
+                showToast('Đã đặt thu phóng 100% để dễ chỉnh sửa');
+            } else {
+                fitToScreenWidth();
+                showToast('Đã thu nhỏ vừa khít chiều ngang màn hình');
+            }
+        }
+
+        function setLineHeight(val) {
+            const page = getActivePage();
+            if (page) {
+                page.style.lineHeight = val;
+                showToast('Đã đặt giãn dòng ' + val);
+                scheduleSave();
+            }
+        }
+
+        function confirmInsertTable() {
+            const rows = Math.max(1, parseInt(document.getElementById('table-rows').value || '3', 10));
+            const cols = Math.max(1, parseInt(document.getElementById('table-cols').value || '3', 10));
+            let html = '<table><tbody>';
+            for (let r = 0; r < rows; r++) {
+                html += '<tr>';
+                for (let c = 0; c < cols; c++) {
+                    html += r === 0
+                        ? `<th style="background:#f0f4fa;">Tiêu đề ${c + 1}</th>`
+                        : '<td>Nội dung</td>';
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table><p><br></p>';
+            execCmd('insertHTML', html);
+            closeDialog('table-dialog');
+            showToast(`Đã chèn bảng ${rows}×${cols}`);
+        }
+
+        function confirmInsertLink() {
+            const url = document.getElementById('link-url').value.trim();
+            if (!url) return;
+            execCmd('createLink', url);
+            closeDialog('link-dialog');
+        }
+
+        document.getElementById('image-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                execCmd('insertHTML', `<img src="${ev.target.result}" alt="${file.name}" style="max-width:100%;height:auto;">`);
+                showToast('Đã chèn hình ảnh vào tài liệu');
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        function insertPageBreak() {
+            execCmd('insertHTML', '<div class="page-break-marker">--- Ngắt trang ---</div><p><br></p>');
+            showToast('Đã chèn ngắt trang');
+        }
+
+        function insertDateTime() {
+            const now = new Date();
+            const text = now.toLocaleString('vi-VN');
+            execCmd('insertText', text);
+        }
+
+        function applyLayout() {
+            const margin = document.getElementById('layout-margin').value;
+            const orient = document.getElementById('layout-orient').value;
+            const size = document.getElementById('layout-size').value;
+
+            const sizes = { A4: [210, 297], Letter: [215.9, 279.4] };
+            let [w, h] = sizes[size] || sizes.A4;
+            if (orient === 'landscape') [w, h] = [h, w];
+
+            const pads = { normal: '25.4mm', narrow: '12.7mm', wide: '38.1mm' };
+            document.querySelectorAll('.doc-page').forEach(page => {
+                page.style.width = w + 'mm';
+                page.style.minHeight = h + 'mm';
+                page.style.padding = pads[margin] || '25.4mm';
+            });
+            rulerTrack.style.width = w + 'mm';
+            scheduleSave();
+        }
+
+        function setZoom(val) {
+            currentZoom = Math.min(200, Math.max(35, parseInt(val, 10) || 100));
+            zoomStage.style.transform = `scale(${currentZoom / 100})`;
+            document.getElementById('zoom-slider').value = Math.max(50, currentZoom);
+            document.getElementById('zoom-label').textContent = currentZoom + '%';
+        }
+
+        function toggleRuler() {
+            rulerBar.classList.toggle('hidden');
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-workspace');
+        }
+
+        function findNext() {
+            const q = document.getElementById('find-input').value;
+            if (!q) return;
+            const found = window.find(q, false, false, true);
+            if (!found) showToast('Không tìm thấy từ khóa');
+        }
+
+        function replaceAll() {
+            const q = document.getElementById('find-input').value;
+            const r = document.getElementById('replace-input').value;
+            if (!q) return;
+            const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'gi');
+            let total = 0;
+            document.querySelectorAll('.doc-page .doc-body').forEach(body => {
+                const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+                let node;
+                while ((node = walker.nextNode())) {
+                    const matches = node.nodeValue.match(regex);
+                    if (matches) {
+                        total += matches.length;
+                        node.nodeValue = node.nodeValue.replace(regex, r);
+                    }
+                }
+            });
+            updateStats();
+            scheduleSave();
+            showToast(total > 0 ? `Đã thay thế ${total} vị trí` : 'Không tìm thấy nội dung cần thay thế');
+        }
+
+        function updateStats() {
+            const pages = document.querySelectorAll('.doc-page');
+            const text = pagesContainer.innerText.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            document.getElementById('stat-pages').textContent = `Trang: ${pages.length}`;
+            document.getElementById('stat-words').textContent = `${words} từ`;
+            document.getElementById('stat-chars').textContent = `${text.length} ký tự`;
+        }
+
+        function saveDraft(notify = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY_HTML, pagesContainer.innerHTML);
+                localStorage.setItem(STORAGE_KEY_TITLE, docTitleInput.value);
+                const now = new Date();
+                document.getElementById('stat-save').textContent =
+                    `Đã lưu ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                if (notify) showToast('Đã lưu bản nháp vào trình duyệt');
+            } catch {
+                if (notify) showToast('Dung lượng tệp lớn, hãy dùng Xuất .doc hoặc .html để lưu');
+            }
+        }
+
+        function scheduleSave() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => saveDraft(false), 1200);
+        }
+
+        pagesContainer.addEventListener('input', () => {
+            updateStats();
+            scheduleSave();
+        });
+
+        function createNewDocument() {
+            pagesContainer.innerHTML = `
+                <section class="doc-page" contenteditable="${isEditMode ? 'true' : 'false'}" spellcheck="false">
+                    <div class="doc-body"><p><br></p></div>
+                </section>
+            `;
+            docTitleInput.value = 'Tai_lieu_moi';
+            applyLayout();
+            updateStats();
+            saveDraft(false);
+            showToast('Đã tạo tài liệu A4 trắng mới');
+        }
+
+        /* =====================================================================
+           2. MỞ TỆP & KÉO THẢ
+           ===================================================================== */
+        function openFileDialog() {
+            document.getElementById('file-input').click();
+        }
+
+        document.getElementById('file-input').addEventListener('change', (e) => {
+            if (e.target.files[0]) handleOpenFile(e.target.files[0]);
+            e.target.value = '';
+        });
+
+        const dropOverlay = document.getElementById('drop-overlay');
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropOverlay.classList.add('show');
+        });
+        window.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget === null) dropOverlay.classList.remove('show');
+        });
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropOverlay.classList.remove('show');
+            if (e.dataTransfer.files[0]) handleOpenFile(e.dataTransfer.files[0]);
+        });
+
+        async function handleOpenFile(file) {
+            const baseName = file.name.replace(/\.[^/.]+$/, '');
+            docTitleInput.value = baseName;
+            const ext = file.name.split('.').pop().toLowerCase();
+
+            try {
+                if (ext === 'docx') {
+                    showToast('Đang giải mã tệp .docx gốc...');
+                    const buf = await file.arrayBuffer();
+                    await parseAndRenderDocx(buf);
+                    setEditMode(isEditMode);
+                    updateStats();
+                    showToast(`Đã mở chính xác bản gốc: ${file.name}`);
+                } else if (ext === 'html' || ext === 'htm') {
+                    const text = await file.text();
+                    const match = text.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+                    pagesContainer.innerHTML = `
+                        <section class="doc-page" contenteditable="${isEditMode ? 'true' : 'false'}" spellcheck="false">
+                            <div class="doc-body">${match ? match[1] : text}</div>
+                        </section>`;
+                    updateStats();
+                    showToast(`Đã mở tệp HTML: ${file.name}`);
+                } else if (ext === 'txt' || ext === 'md') {
+                    const text = await file.text();
+                    const html = text.split(/\r?\n/).map(line =>
+                        `<p>${escapeHtml(line) || '<br>'}</p>`
+                    ).join('');
+                    pagesContainer.innerHTML = `
+                        <section class="doc-page" contenteditable="${isEditMode ? 'true' : 'false'}" spellcheck="false">
+                            <div class="doc-body">${html}</div>
+                        </section>`;
+                    updateStats();
+                    showToast(`Đã mở tệp văn bản: ${file.name}`);
+                } else {
+                    showToast('Định dạng tệp chưa được hỗ trợ');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi đọc tệp: ' + err.message);
+            }
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        /* =====================================================================
+           3. BỘ GIẢI MÃ ZIP THUẦN JAVASCRIPT (ZERO-DEPENDENCY)
+           ===================================================================== */
+        async function unzipDocx(arrayBuffer) {
+            const view = new DataView(arrayBuffer);
+            const bytes = new Uint8Array(arrayBuffer);
+            const decoder = new TextDecoder('utf-8');
+
+            // Tìm End of Central Directory (signature 0x06054b50)
+            let eocdOffset = -1;
+            const minOffset = Math.max(0, bytes.length - 65557);
+            for (let i = bytes.length - 22; i >= minOffset; i--) {
+                if (view.getUint32(i, true) === 0x06054b50) {
+                    eocdOffset = i;
+                    break;
+                }
+            }
+            if (eocdOffset === -1) throw new Error('Tệp .docx không hợp lệ (thiếu EOCD).');
+
+            const totalEntries = view.getUint16(eocdOffset + 10, true);
+            const cdOffset = view.getUint32(eocdOffset + 16, true);
+
+            const entries = new Map();
+            let offset = cdOffset;
+
+            for (let i = 0; i < totalEntries; i++) {
+                if (view.getUint32(offset, true) !== 0x02014b50) break;
+
+                const compressionMethod = view.getUint16(offset + 10, true);
+                const compressedSize = view.getUint32(offset + 20, true);
+                const fileNameLen = view.getUint16(offset + 28, true);
+                const extraLen = view.getUint16(offset + 30, true);
+                const commentLen = view.getUint16(offset + 32, true);
+                const localHeaderOffset = view.getUint32(offset + 42, true);
+
+                const fileName = decoder.decode(bytes.subarray(offset + 46, offset + 46 + fileNameLen));
+                offset += 46 + fileNameLen + extraLen + commentLen;
+
+                // Đọc Local File Header để lấy vị trí dữ liệu thực tế
+                const lhNameLen = view.getUint16(localHeaderOffset + 26, true);
+                const lhExtraLen = view.getUint16(localHeaderOffset + 28, true);
+                const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+                const rawData = bytes.subarray(dataStart, dataStart + compressedSize);
+
+                entries.set(fileName, { compressionMethod, rawData });
+            }
+
+            return entries;
+        }
+
+        async function extractEntryBytes(entry) {
+            if (!entry) return null;
+            if (entry.compressionMethod === 0) {
+                return entry.rawData;
+            }
+            if (entry.compressionMethod === 8) {
+                if (typeof DecompressionStream === 'undefined') {
+                    throw new Error('Trình duyệt không hỗ trợ DecompressionStream.');
+                }
+                const ds = new DecompressionStream('deflate-raw');
+                const writer = ds.writable.getWriter();
+                writer.write(entry.rawData);
+                writer.close();
+                const res = await new Response(ds.readable).arrayBuffer();
+                return new Uint8Array(res);
+            }
+            throw new Error('Phương thức nén ZIP không được hỗ trợ: ' + entry.compressionMethod);
+        }
+
+        async function extractEntryText(entries, name) {
+            const bytes = await extractEntryBytes(entries.get(name));
+            return bytes ? new TextDecoder('utf-8').decode(bytes) : null;
+        }
+
+        function bytesToBase64(bytes) {
+            let binary = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+            }
+            return btoa(binary);
+        }
+
+        /* =====================================================================
+           4. BỘ PHÂN TÍCH OOXML (.docx) -> TRANG .doc-page GIỐNG HỆT BẢN GỐC
+           ===================================================================== */
+        const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+
+        function twipsToMm(twips) {
+            const n = parseFloat(twips);
+            return isNaN(n) ? null : (n * 25.4) / 1440;
+        }
+
+        function twipsToPt(twips) {
+            const n = parseFloat(twips);
+            return isNaN(n) ? null : n / 20;
+        }
+
+        function getWAttr(el, name) {
+            return el.getAttributeNS(W_NS, name) || el.getAttribute('w:' + name) || el.getAttribute(name);
+        }
+
+        function directChildrenByTag(el, localName) {
+            const out = [];
+            for (let i = 0; i < el.childNodes.length; i++) {
+                const n = el.childNodes[i];
+                if (n.nodeType === 1 && n.localName === localName) out.push(n);
+            }
+            return out;
+        }
+
+        function firstChildByTag(el, localName) {
+            for (let i = 0; i < el.childNodes.length; i++) {
+                const n = el.childNodes[i];
+                if (n.nodeType === 1 && n.localName === localName) return n;
+            }
+            return null;
+        }
+
+        function mapHighlightColor(val) {
+            const map = {
+                yellow: '#ffff00', green: '#00ff00', cyan: '#00ffff', magenta: '#ff00ff',
+                blue: '#0000ff', red: '#ff0000', darkBlue: '#00008b', darkCyan: '#008b8b',
+                darkGreen: '#006400', darkMagenta: '#8b008b', darkRed: '#8b0000',
+                darkYellow: '#808000', darkGray: '#808080', lightGray: '#d3d3d3', black: '#000000'
+            };
+            return map[val] || val;
+        }
+
+        function getMimeByExt(path) {
+            const ext = path.split('.').pop().toLowerCase();
+            const map = {
+                png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+                gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml'
+            };
+            return map[ext] || 'image/png';
+        }
+
+        async function parseAndRenderDocx(arrayBuffer) {
+            const entries = await unzipDocx(arrayBuffer);
+            const parser = new DOMParser();
+
+            const docXmlText = await extractEntryText(entries, 'word/document.xml');
+            if (!docXmlText) throw new Error('Không tìm thấy word/document.xml trong tệp .docx');
+            const docXml = parser.parseFromString(docXmlText, 'application/xml');
+
+            // Đọc relationships để ánh xạ rId -> target (media/header/footer)
+            const relsMap = {};
+            const relsText = await extractEntryText(entries, 'word/_rels/document.xml.rels');
+            if (relsText) {
+                const relsXml = parser.parseFromString(relsText, 'application/xml');
+                const rels = relsXml.getElementsByTagName('Relationship');
+                for (let i = 0; i < rels.length; i++) {
+                    const id = rels[i].getAttribute('Id');
+                    const target = rels[i].getAttribute('Target');
+                    if (id && target) relsMap[id] = target;
+                }
+            }
+
+            // Giải nén media thành Base64 data URL
+            const mediaCache = {};
+            for (const [name, entry] of entries.entries()) {
+                if (name.startsWith('word/media/')) {
+                    const bytes = await extractEntryBytes(entry);
+                    if (bytes) {
+                        const relPath = name.replace(/^word\//, '');
+                        mediaCache[relPath] = `data:${getMimeByExt(name)};base64,${bytesToBase64(bytes)}`;
+                        mediaCache[name] = mediaCache[relPath];
+                    }
+                }
+            }
+
+            // Đọc Header / Footer đầu tiên nếu có
+            let headerHtml = '';
+            let footerHtml = '';
+            for (const name of entries.keys()) {
+                if (!headerHtml && /^word\/header\d*\.xml$/i.test(name)) {
+                    const txt = await extractEntryText(entries, name);
+                    if (txt) {
+                        const xml = parser.parseFromString(txt, 'application/xml');
+                        headerHtml = renderXmlNodes(xml.documentElement, relsMap, mediaCache);
+                    }
+                }
+                if (!footerHtml && /^word\/footer\d*\.xml$/i.test(name)) {
+                    const txt = await extractEntryText(entries, name);
+                    if (txt) {
+                        const xml = parser.parseFromString(txt, 'application/xml');
+                        footerHtml = renderXmlNodes(xml.documentElement, relsMap, mediaCache);
+                    }
+                }
+            }
+
+            const bodyEl = docXml.getElementsByTagNameNS(W_NS, 'body')[0] || docXml.getElementsByTagName('w:body')[0];
+            if (!bodyEl) throw new Error('Không tìm thấy nội dung body trong document.xml');
+
+            // Đọc thông số trang gốc từ w:sectPr cuối cùng
+            const sectPr = firstChildByTag(bodyEl, 'sectPr') || docXml.getElementsByTagNameNS(W_NS, 'sectPr')[0];
+            const pageStyle = {
+                width: '210mm',
+                minHeight: '297mm',
+                paddingTop: '25.4mm',
+                paddingRight: '25.4mm',
+                paddingBottom: '25.4mm',
+                paddingLeft: '25.4mm'
+            };
+
+            if (sectPr) {
+                const pgSz = firstChildByTag(sectPr, 'pgSz');
+                if (pgSz) {
+                    const wMm = twipsToMm(getWAttr(pgSz, 'w'));
+                    const hMm = twipsToMm(getWAttr(pgSz, 'h'));
+                    if (wMm) pageStyle.width = wMm.toFixed(2) + 'mm';
+                    if (hMm) pageStyle.minHeight = hMm.toFixed(2) + 'mm';
+                }
+                const pgMar = firstChildByTag(sectPr, 'pgMar');
+                if (pgMar) {
+                    const t = twipsToMm(getWAttr(pgMar, 'top'));
+                    const r = twipsToMm(getWAttr(pgMar, 'right'));
+                    const b = twipsToMm(getWAttr(pgMar, 'bottom'));
+                    const l = twipsToMm(getWAttr(pgMar, 'left'));
+                    if (t !== null) pageStyle.paddingTop = t.toFixed(2) + 'mm';
+                    if (r !== null) pageStyle.paddingRight = r.toFixed(2) + 'mm';
+                    if (b !== null) pageStyle.paddingBottom = b.toFixed(2) + 'mm';
+                    if (l !== null) pageStyle.paddingLeft = l.toFixed(2) + 'mm';
+                }
+            }
+
+            // Tách thành nhiều .doc-page theo ngắt trang cứng (w:br w:type="page")
+            const rawPages = [[]];
+            for (let i = 0; i < bodyEl.childNodes.length; i++) {
+                const child = bodyEl.childNodes[i];
+                if (child.nodeType !== 1 || child.localName === 'sectPr') continue;
+
+                const hasPageBreak = child.localName === 'p' &&
+                    child.getElementsByTagNameNS(W_NS, 'br').length > 0 &&
+                    Array.from(child.getElementsByTagNameNS(W_NS, 'br')).some(b => getWAttr(b, 'type') === 'page');
+
+                const rendered = renderBlockNode(child, relsMap, mediaCache);
+                if (rendered) rawPages[rawPages.length - 1].push(rendered);
+
+                if (hasPageBreak) {
+                    rawPages.push([]);
+                }
+            }
+
+            pagesContainer.innerHTML = '';
+            rawPages.forEach((chunks, idx) => {
+                const page = document.createElement('section');
+                page.className = 'doc-page';
+                page.contentEditable = isEditMode ? 'true' : 'false';
+                page.spellcheck = false;
+                Object.assign(page.style, pageStyle);
+
+                let inner = '';
+                if (headerHtml.trim()) {
+                    inner += `<div class="doc-header">${headerHtml}</div>`;
+                }
+                inner += `<div class="doc-body">${chunks.join('') || '<p><br></p>'}</div>`;
+                if (footerHtml.trim()) {
+                    inner += `<div class="doc-footer">${footerHtml}</div>`;
+                } else if (rawPages.length > 1) {
+                    inner += `<div class="doc-footer" style="text-align:center;">Trang ${idx + 1}</div>`;
+                }
+                page.innerHTML = inner;
+                pagesContainer.appendChild(page);
+            });
+
+            rulerTrack.style.width = pageStyle.width;
+        }
+
+        function renderXmlNodes(container, relsMap, mediaCache) {
+            let html = '';
+            for (let i = 0; i < container.childNodes.length; i++) {
+                const node = container.childNodes[i];
+                if (node.nodeType === 1) {
+                    html += renderBlockNode(node, relsMap, mediaCache);
+                }
+            }
+            return html;
+        }
+
+        function renderBlockNode(node, relsMap, mediaCache) {
+            if (node.localName === 'p') return renderParagraph(node, relsMap, mediaCache);
+            if (node.localName === 'tbl') return renderTable(node, relsMap, mediaCache);
+            return '';
+        }
+
+        function renderParagraph(p, relsMap, mediaCache) {
+            const pPr = firstChildByTag(p, 'pPr');
+            const styles = [];
+            let isListItem = false;
+
+            if (pPr) {
+                const jc = firstChildByTag(pPr, 'jc');
+                if (jc) {
+                    const val = getWAttr(jc, 'val');
+                    const alignMap = { left: 'left', center: 'center', right: 'right', both: 'justify' };
+                    if (alignMap[val]) styles.push(`text-align:${alignMap[val]}`);
+                }
+
+                const spacing = firstChildByTag(pPr, 'spacing');
+                if (spacing) {
+                    const before = twipsToPt(getWAttr(spacing, 'before'));
+                    const after = twipsToPt(getWAttr(spacing, 'after'));
+                    const line = parseFloat(getWAttr(spacing, 'line'));
+                    if (before !== null) styles.push(`margin-top:${before.toFixed(1)}pt`);
+                    if (after !== null) styles.push(`margin-bottom:${after.toFixed(1)}pt`);
+                    if (!isNaN(line) && line > 0) {
+                        const lineRule = getWAttr(spacing, 'lineRule');
+                        if (lineRule === 'exact' || lineRule === 'atLeast') {
+                            styles.push(`line-height:${(line / 20).toFixed(1)}pt`);
+                        } else {
+                            styles.push(`line-height:${(line / 240).toFixed(2)}`);
+                        }
+                    }
+                }
+
+                const ind = firstChildByTag(pPr, 'ind');
+                if (ind) {
+                    const left = twipsToPt(getWAttr(ind, 'left'));
+                    const right = twipsToPt(getWAttr(ind, 'right'));
+                    const firstLine = twipsToPt(getWAttr(ind, 'firstLine'));
+                    if (left !== null) styles.push(`padding-left:${left.toFixed(1)}pt`);
+                    if (right !== null) styles.push(`padding-right:${right.toFixed(1)}pt`);
+                    if (firstLine !== null) styles.push(`text-indent:${firstLine.toFixed(1)}pt`);
+                }
+
+                const shd = firstChildByTag(pPr, 'shd');
+                if (shd) {
+                    const fill = getWAttr(shd, 'fill');
+                    if (fill && fill !== 'auto') styles.push(`background-color:#${fill}`);
+                }
+
+                if (firstChildByTag(pPr, 'numPr')) {
+                    isListItem = true;
+                }
+            }
+
+            let content = '';
+            for (let i = 0; i < p.childNodes.length; i++) {
+                const ch = p.childNodes[i];
+                if (ch.nodeType !== 1) continue;
+                if (ch.localName === 'r') {
+                    content += renderRun(ch, relsMap, mediaCache);
+                } else if (ch.localName === 'hyperlink') {
+                    const rId = ch.getAttributeNS(R_NS, 'id') || ch.getAttribute('r:id');
+                    const href = (rId && relsMap[rId]) ? relsMap[rId] : '#';
+                    let linkInner = '';
+                    directChildrenByTag(ch, 'r').forEach(r => linkInner += renderRun(r, relsMap, mediaCache));
+                    content += `<a href="${escapeHtml(href)}" target="_blank">${linkInner}</a>`;
+                }
+            }
+
+            const styleAttr = styles.length ? ` style="${styles.join(';')}"` : '';
+            if (isListItem) {
+                return `<p${styleAttr}>• ${content || '&nbsp;'}</p>`;
+            }
+            return `<p${styleAttr}>${content || '&nbsp;'}</p>`;
+        }
+
+        function renderRun(r, relsMap, mediaCache) {
+            const rPr = firstChildByTag(r, 'rPr');
+            const styles = [];
+            let isBold = false, isItalic = false, isSub = false, isSup = false;
+
+            if (rPr) {
+                const b = firstChildByTag(rPr, 'b');
+                if (b && getWAttr(b, 'val') !== '0' && getWAttr(b, 'val') !== 'false') isBold = true;
+
+                const it = firstChildByTag(rPr, 'i');
+                if (it && getWAttr(it, 'val') !== '0' && getWAttr(it, 'val') !== 'false') isItalic = true;
+
+                const u = firstChildByTag(rPr, 'u');
+                if (u && getWAttr(u, 'val') !== 'none') styles.push('text-decoration:underline');
+
+                const strike = firstChildByTag(rPr, 'strike');
+                if (strike && getWAttr(strike, 'val') !== '0') styles.push('text-decoration:line-through');
+
+                const sz = firstChildByTag(rPr, 'sz');
+                if (sz) {
+                    const val = parseFloat(getWAttr(sz, 'val'));
+                    if (!isNaN(val)) styles.push(`font-size:${val / 2}pt`);
+                }
+
+                const color = firstChildByTag(rPr, 'color');
+                if (color) {
+                    const val = getWAttr(color, 'val');
+                    if (val && val !== 'auto') styles.push(`color:#${val}`);
+                }
+
+                const highlight = firstChildByTag(rPr, 'highlight');
+                if (highlight) {
+                    const val = getWAttr(highlight, 'val');
+                    if (val) styles.push(`background-color:${mapHighlightColor(val)}`);
+                }
+
+                const rFonts = firstChildByTag(rPr, 'rFonts');
+                if (rFonts) {
+                    const font = getWAttr(rFonts, 'ascii') || getWAttr(rFonts, 'hAnsi') || getWAttr(rFonts, 'cs');
+                    if (font) styles.push(`font-family:'${font}',serif`);
+                }
+
+                const vertAlign = firstChildByTag(rPr, 'vertAlign');
+                if (vertAlign) {
+                    const val = getWAttr(vertAlign, 'val');
+                    if (val === 'subscript') isSub = true;
+                    if (val === 'superscript') isSup = true;
+                }
+            }
+
+            let inner = '';
+            for (let i = 0; i < r.childNodes.length; i++) {
+                const ch = r.childNodes[i];
+                if (ch.nodeType !== 1) continue;
+                if (ch.localName === 't') {
+                    inner += escapeHtml(ch.textContent || '');
+                } else if (ch.localName === 'tab') {
+                    inner += '&emsp;&emsp;';
+                } else if (ch.localName === 'br' && getWAttr(ch, 'type') !== 'page') {
+                    inner += '<br>';
+                } else if (ch.localName === 'drawing' || ch.localName === 'pict') {
+                    const blip = ch.getElementsByTagNameNS(A_NS, 'blip')[0] || ch.getElementsByTagName('a:blip')[0];
+                    if (blip) {
+                        const rId = blip.getAttributeNS(R_NS, 'embed') || blip.getAttribute('r:embed');
+                        const target = rId && relsMap[rId];
+                        const src = target && (mediaCache[target] || mediaCache['word/' + target]);
+                        if (src) {
+                            inner += `<img src="${src}" alt="Hình ảnh" style="max-width:100%;height:auto;">`;
+                        }
+                    }
+                }
+            }
+
+            if (!inner) return '';
+            if (styles.length) inner = `<span style="${styles.join(';')}">${inner}</span>`;
+            if (isBold) inner = `<strong>${inner}</strong>`;
+            if (isItalic) inner = `<em>${inner}</em>`;
+            if (isSub) inner = `<sub>${inner}</sub>`;
+            if (isSup) inner = `<sup>${inner}</sup>`;
+            return inner;
+        }
+
+        function renderTable(tbl, relsMap, mediaCache) {
+            let html = '<table style="border-collapse:collapse;width:100%;">';
+            const rows = directChildrenByTag(tbl, 'tr');
+
+            const tblGrid = firstChildByTag(tbl, 'tblGrid');
+            if (tblGrid) {
+                const gridCols = directChildrenByTag(tblGrid, 'gridCol');
+                if (gridCols.length > 0) {
+                    html += '<colgroup>';
+                    gridCols.forEach(gc => {
+                        const w = twipsToPt(getWAttr(gc, 'w'));
+                        html += w ? `<col style="width:${w.toFixed(1)}pt">` : '<col>';
+                    });
+                    html += '</colgroup>';
+                }
+            }
+
+            rows.forEach(tr => {
+                html += '<tr>';
+                const cells = directChildrenByTag(tr, 'tc');
+                cells.forEach(tc => {
+                    const tcPr = firstChildByTag(tc, 'tcPr');
+                    let colspan = '';
+                    const styles = ['border:1px solid #000000', 'padding:4pt 6pt', 'vertical-align:top'];
+
+                    if (tcPr) {
+                        const gridSpan = firstChildByTag(tcPr, 'gridSpan');
+                        if (gridSpan) {
+                            const val = parseInt(getWAttr(gridSpan, 'val'), 10);
+                            if (val > 1) colspan = ` colspan="${val}"`;
+                        }
+                        const shd = firstChildByTag(tcPr, 'shd');
+                        if (shd) {
+                            const fill = getWAttr(shd, 'fill');
+                            if (fill && fill !== 'auto') styles.push(`background-color:#${fill}`);
+                        }
+                        const vAlign = firstChildByTag(tcPr, 'vAlign');
+                        if (vAlign) {
+                            const val = getWAttr(vAlign, 'val');
+                            if (val === 'center') styles.push('vertical-align:middle');
+                            if (val === 'bottom') styles.push('vertical-align:bottom');
+                        }
+                        const tcBorders = firstChildByTag(tcPr, 'tcBorders');
+                        if (tcBorders) {
+                            ['top', 'right', 'bottom', 'left'].forEach(side => {
+                                const b = firstChildByTag(tcBorders, side);
+                                if (b) {
+                                    const bVal = getWAttr(b, 'val');
+                                    const bColor = getWAttr(b, 'color');
+                                    if (bVal === 'none' || bVal === 'nil') {
+                                        styles.push(`border-${side}:none`);
+                                    } else {
+                                        const c = (bColor && bColor !== 'auto') ? `#${bColor}` : '#000000';
+                                        styles.push(`border-${side}:1px solid ${c}`);
+                                    }
+                                }
+                            });
+                        }
+                    }
+
+                    let cellInner = '';
+                    for (let i = 0; i < tc.childNodes.length; i++) {
+                        const ch = tc.childNodes[i];
+                        if (ch.nodeType === 1) {
+                            cellInner += renderBlockNode(ch, relsMap, mediaCache);
+                        }
+                    }
+                    html += `<td${colspan} style="${styles.join(';')}">${cellInner || '&nbsp;'}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</table>';
+            return html;
+        }
+
+        /* =====================================================================
+           5. XUẤT TỆP (.doc, .html, .txt)
+           ===================================================================== */
+        function getExportName(ext) {
+            const clean = (docTitleInput.value || 'tai_lieu').trim().replace(/[\\/:*?"<>|]/g, '_');
+            return `${clean}.${ext}`;
+        }
+
+        function downloadFile(content, filename, mime) {
+            const blob = new Blob(['\ufeff', content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportDoc() {
+            const html = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word">
+                <head><meta charset="utf-8"><title>${escapeHtml(docTitleInput.value)}</title>
+                <style>
+                    body { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.45; }
+                    table { border-collapse: collapse; width: 100%; }
+                    td, th { border: 1px solid #000; padding: 4pt 6pt; }
+                </style></head>
+                <body>${pagesContainer.innerHTML}</body></html>`;
+            downloadFile(html, getExportName('doc'), 'application/msword;charset=utf-8');
+            showToast('Đã xuất ' + getExportName('doc'));
+        }
+
+        function exportHTML() {
+            const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>${escapeHtml(docTitleInput.value)}</title>
+                <style>
+                    body { background:#e6e6e6; padding:24px; font-family:"Times New Roman",serif; }
+                    .doc-page { background:#fff; max-width:210mm; min-height:297mm; margin:0 auto 20px; padding:25.4mm; box-shadow:0 2px 10px rgba(0,0,0,0.12); }
+                    table { border-collapse:collapse; width:100%; }
+                    td, th { border:1px solid #000; padding:4pt 6pt; }
+                </style></head><body>${pagesContainer.innerHTML}</body></html>`;
+            downloadFile(html, getExportName('html'), 'text/html;charset=utf-8');
+            showToast('Đã xuất ' + getExportName('html'));
+        }
+
+        function exportTXT() {
+            downloadFile(pagesContainer.innerText, getExportName('txt'), 'text/plain;charset=utf-8');
+            showToast('Đã xuất ' + getExportName('txt'));
+        }
+
+        /* =====================================================================
+           6. PHÍM TẮT & KHỞI ĐỘNG
+           ===================================================================== */
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                const k = e.key.toLowerCase();
+                if (k === 's') { e.preventDefault(); saveDraft(true); }
+                else if (k === 'o') { e.preventDefault(); openFileDialog(); }
+                else if (k === 'f') { e.preventDefault(); openDialog('find-dialog'); }
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedHtml = localStorage.getItem(STORAGE_KEY_HTML);
+            const savedTitle = localStorage.getItem(STORAGE_KEY_TITLE);
+            if (savedHtml) pagesContainer.innerHTML = savedHtml;
+            if (savedTitle) docTitleInput.value = savedTitle;
+            setEditMode(true);
+            updateStats();
+            if (isMobileView()) {
+                fitToScreenWidth();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (isMobileView() && isFitWidth) {
+                fitToScreenWidth();
+            } else if (!isMobileView() && isFitWidth) {
+                isFitWidth = false;
+                setZoom(100);
+            }
+        });
+    </script>
+
+</body></html>
