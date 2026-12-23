@@ -29,7 +29,11 @@ jobs:
           npm install
           npx cap add android
           npx cap sync android
-
+- name: Register DOCX & Document File Associations
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          INTENT='            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="content" />\n                <data android:scheme="file" />\n                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />\n                <data android:mimeType="application/msword" />\n                <data android:mimeType="text/plain" />\n                <data android:mimeType="text/html" />\n            </intent-filter>'
+          sed -i "s|</activity>|${INTENT}\n        </activity>|" "$MANIFEST"
       - name: Build Debug APK
         run: |
           cd android
