@@ -942,30 +942,51 @@
   @media (max-width: 850px) {
     html, body {
       overflow-x: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
     }
+    /* Đưa khung chứa về sát lề trái để không bị cắt mất chữ bên trái */
+    main, .editor-container, .page-container, #editor-wrapper, #pages-container {
+      display: block !important;
+      text-align: left !important;
+      padding: 8px 0 !important;
+      overflow-x: auto !important;
+    }
+    /* Giữ nguyên kích thước A4 gốc, chỉ thu phóng bằng zoom */
     .doc-page {
-      width: 100% !important;
-      max-width: 100% !important;
-      min-width: 0 !important;
-      margin: 8px 0 !important;
-      padding: 14px !important;
-      box-sizing: border-box !important;
+      margin: 8px auto !important;
       transform: none !important;
-    }
-    .doc-page table {
-      width: 100% !important;
-      max-width: 100% !important;
-      table-layout: auto !important;
+      transform-origin: top left !important;
     }
   }
 </style>
 <script>
   (function() {
+    let baseScale = 1;
+    let currentScale = 1;
     let startDist = 0;
     let startScale = 1;
-    let currentScale = 1;
     let zoomToast = null;
     let toastTimer = null;
+
+    function fitPagesToScreen() {
+      const pages = document.querySelectorAll('.doc-page');
+      if (!pages.length) return;
+      const pageWidth = pages[0].offsetWidth || 794; // Chiều rộng chuẩn A4 (px)
+      const screenWidth = window.innerWidth - 16;
+      if (screenWidth < pageWidth) {
+        baseScale = screenWidth / pageWidth;
+        currentScale = baseScale;
+        pages.forEach(p => { p.style.zoom = currentScale; });
+      }
+    }
+
+    // Tự động căn vừa màn hình khi tải trang hoặc khi vừa mở file Word mới
+    window.addEventListener('load', () => setTimeout(fitPagesToScreen, 300));
+    const observer = new MutationObserver(() => setTimeout(fitPagesToScreen, 150));
+    window.addEventListener('DOMContentLoaded', () => {
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
 
     function showZoomBadge(scale) {
       if (!zoomToast) {
@@ -973,43 +994,33 @@
         zoomToast.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:6px 14px;border-radius:20px;font-size:13px;z-index:99999;pointer-events:none;transition:opacity 0.2s;';
         document.body.appendChild(zoomToast);
       }
-      zoomToast.textContent = Math.round(scale * 100) + '%';
+      zoomToast.textContent = Math.round((scale / baseScale) * 100) + '%';
       zoomToast.style.opacity = '1';
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { zoomToast.style.opacity = '0'; }, 900);
     }
 
-    function applyZoom(scale) {
-      currentScale = Math.min(Math.max(scale, 0.5), 3.0);
-      document.querySelectorAll('.doc-page').forEach(page => {
-        page.style.zoom = currentScale;
-      });
-      showZoomBadge(currentScale);
+    function getDist(t) {
+      return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     }
 
-    function getDist(touches) {
-      return Math.hypot(
-        touches[0].clientX - touches[1].clientX,
-        touches[0].clientY - touches[1].clientY
-      );
-    }
-
-    document.addEventListener('touchstart', function(e) {
+    document.addEventListener('touchstart', e => {
       if (e.touches.length === 2) {
         startDist = getDist(e.touches);
         startScale = currentScale;
       }
     }, { passive: true });
 
-    document.addEventListener('touchmove', function(e) {
+    document.addEventListener('touchmove', e => {
       if (e.touches.length === 2 && startDist > 0) {
         e.preventDefault();
-        const dist = getDist(e.touches);
-        applyZoom(startScale * (dist / startDist));
+        currentScale = Math.min(Math.max(startScale * (getDist(e.touches) / startDist), baseScale * 0.6), 2.5);
+        document.querySelectorAll('.doc-page').forEach(p => { p.style.zoom = currentScale; });
+        showZoomBadge(currentScale);
       }
     }, { passive: false });
 
-    document.addEventListener('touchend', function(e) {
+    document.addEventListener('touchend', e => {
       if (e.touches.length < 2) startDist = 0;
     });
   })();
