@@ -29,11 +29,31 @@ jobs:
           npm install
           npx cap add android
           npx cap sync android
-- name: Register DOCX & Document File Associations
+
+      - name: Register DOCX & Document File Associations
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          INTENT='            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="content" />\n                <data android:scheme="file" />\n                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />\n                <data android:mimeType="application/msword" />\n                <data android:mimeType="text/plain" />\n                <data android:mimeType="text/html" />\n            </intent-filter>'
-          sed -i "s|</activity>|${INTENT}\n        </activity>|" "$MANIFEST"
+          python3 -c '
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              data = f.read()
+          intent = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="content" />
+                          <data android:scheme="file" />
+                          <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                          <data android:mimeType="application/msword" />
+                          <data android:mimeType="text/plain" />
+                          <data android:mimeType="text/html" />
+                      </intent-filter>
+                  </activity>"""
+          if "wordprocessingml.document" not in data:
+              data = data.replace("</activity>", intent, 1)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(data)
+          '
+
       - name: Build Debug APK
         run: |
           cd android
