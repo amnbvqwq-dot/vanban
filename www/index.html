@@ -939,141 +939,52 @@
         }
     </style>
 <style>
-  @media (max-width: 850px) {
-    html, body {
-      overflow-x: auto !important;
-      margin: 0 !important;
-      padding: 0 !important;
-    }
-    /* Đưa khung chứa về sát lề trái để không bị cắt mất chữ bên trái */
-    main, .editor-container, .page-container, #editor-wrapper, #pages-container {
-      display: block !important;
-      text-align: left !important;
-      padding: 8px 0 !important;
-      overflow-x: auto !important;
-    }
-    /* Giữ nguyên kích thước A4 gốc, chỉ thu phóng bằng zoom */
-    .doc-page {
-      margin: 8px auto !important;
-      transform: none !important;
-      transform-origin: top left !important;
-    }
+  @page {
+    size: A4;
+    margin: 0;
   }
-</style>
-<script>
-  (function() {
-    let baseScale = 1;
-    let currentScale = 1;
-    let startDist = 0;
-    let startScale = 1;
-    let zoomToast = null;
-    let toastTimer = null;
 
-    function fitPagesToScreen() {
-      const pages = document.querySelectorAll('.doc-page');
-      if (!pages.length) return;
-      const pageWidth = pages[0].offsetWidth || 794; // Chiều rộng chuẩn A4 (px)
-      const screenWidth = window.innerWidth - 16;
-      if (screenWidth < pageWidth) {
-        baseScale = screenWidth / pageWidth;
-        currentScale = baseScale;
-        pages.forEach(p => { p.style.zoom = currentScale; });
-      }
-    }
-
-    // Tự động căn vừa màn hình khi tải trang hoặc khi vừa mở file Word mới
-    window.addEventListener('load', () => setTimeout(fitPagesToScreen, 300));
-    const observer = new MutationObserver(() => setTimeout(fitPagesToScreen, 150));
-    window.addEventListener('DOMContentLoaded', () => {
-      observer.observe(document.body, { childList: true, subtree: true });
-    });
-
-    function showZoomBadge(scale) {
-      if (!zoomToast) {
-        zoomToast = document.createElement('div');
-        zoomToast.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:6px 14px;border-radius:20px;font-size:13px;z-index:99999;pointer-events:none;transition:opacity 0.2s;';
-        document.body.appendChild(zoomToast);
-      }
-      zoomToast.textContent = Math.round((scale / baseScale) * 100) + '%';
-      zoomToast.style.opacity = '1';
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { zoomToast.style.opacity = '0'; }, 900);
-    }
-
-    function getDist(t) {
-      return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    }
-
-    document.addEventListener('touchstart', e => {
-      if (e.touches.length === 2) {
-        startDist = getDist(e.touches);
-        startScale = currentScale;
-      }
-    }, { passive: true });
-
-    document.addEventListener('touchmove', e => {
-      if (e.touches.length === 2 && startDist > 0) {
-        e.preventDefault();
-        currentScale = Math.min(Math.max(startScale * (getDist(e.touches) / startDist), baseScale * 0.6), 2.5);
-        document.querySelectorAll('.doc-page').forEach(p => { p.style.zoom = currentScale; });
-        showZoomBadge(currentScale);
-      }
-    }, { passive: false });
-
-    document.addEventListener('touchend', e => {
-      if (e.touches.length < 2) startDist = 0;
-    });
-  })();
-</script>
-<style>
   @media screen {
+    /* Nền xám bao quanh giống Print Layout trong Word */
     .doc-page-sep-wrap {
-      background: #c8ced6 !important;
-      padding: 16px 8px 36px 8px !important;
-    }
-
-    .doc-page {
-      background-color: #ffffff !important;
-      border: 1.5px solid #8b949e !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22) !important;
-      margin: 0 auto 36px auto !important;
+      background-color: #e6e6e6 !important;
+      display: block !important;
+      padding: 16px 8px !important;
+      overflow-x: auto !important;
       box-sizing: border-box !important;
     }
 
-    /* Kẻ dải phân trang rõ nếu 1 tờ .doc-page dài hơn 1 trang A4 (1123px) */
-    .doc-page.doc-long-sheet {
-      background-image: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 1105px,
-        #e2e8f0 1105px,
-        #e2e8f0 1113px,
-        #64748b 1113px,
-        #64748b 1115px,
-        #cbd5e1 1115px,
-        #cbd5e1 1123px
-      ) !important;
-      background-repeat: repeat-y !important;
-      background-size: 100% 1123px !important;
-      background-origin: border-box !important;
+    /* Tờ A4: lề trên 2cm, phải 2cm, dưới 2cm, trái 3cm */
+    .doc-page {
+      width: 210mm !important;
+      min-height: 297mm !important;
+      height: auto !important;
+      padding: 20mm 20mm 20mm 30mm !important;
+      margin: 0 auto 28px auto !important;
+      background-color: #ffffff !important;
+      background-image: none !important;
+      border: 1px solid #bfbfbf !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+      box-sizing: border-box !important;
     }
 
-    /* Khe hở xám tại dấu ngắt trang bên trong 1 tờ */
+    .doc-page:last-child {
+      margin-bottom: 0 !important;
+    }
+
+    /* Khoảng trống xám tại các dấu ngắt trang bên trong 1 tờ .doc-page */
     .doc-page .page-break,
     .doc-page .doc-page-break,
     .doc-page hr.page-break,
-    .doc-page [data-page-break],
-    .doc-page br[style*="page-break" i],
-    .doc-page br[style*="break-before" i] {
+    .doc-page [data-page-break] {
       display: block !important;
-      content: "" !important;
-      height: 24px !important;
-      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px) !important;
-      background: #c8ced6 !important;
+      height: 28px !important;
+      margin: 20mm -20mm 20mm -30mm !important;
+      background: #e6e6e6 !important;
       border: none !important;
-      border-top: 1.5px solid #8b949e !important;
-      border-bottom: 1.5px solid #8b949e !important;
-      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14) !important;
+      border-top: 1px solid #bfbfbf !important;
+      border-bottom: 1px solid #bfbfbf !important;
+      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6 !important;
     }
 
     .doc-page :not(table):not(tr):not(td)[style*="page-break-before: always" i]::before,
@@ -1082,12 +993,12 @@
     .doc-page :not(table):not(tr):not(td)[style*="break-before:page" i]::before {
       content: "";
       display: block;
-      height: 24px;
-      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px);
-      background: #c8ced6;
-      border-top: 1.5px solid #8b949e;
-      border-bottom: 1.5px solid #8b949e;
-      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14);
+      height: 28px;
+      margin: 20mm -20mm 20mm -30mm;
+      background: #e6e6e6;
+      border-top: 1px solid #bfbfbf;
+      border-bottom: 1px solid #bfbfbf;
+      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6;
     }
 
     .doc-page :not(table):not(tr):not(td)[style*="page-break-after: always" i]::after,
@@ -1096,51 +1007,94 @@
     .doc-page :not(table):not(tr):not(td)[style*="break-after:page" i]::after {
       content: "";
       display: block;
-      height: 24px;
-      margin: 20px var(--pg-pad-r, -40px) 20px var(--pg-pad-l, -40px);
-      background: #c8ced6;
-      border-top: 1.5px solid #8b949e;
-      border-bottom: 1.5px solid #8b949e;
-      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.14);
+      height: 28px;
+      margin: 20mm -20mm 20mm -30mm;
+      background: #e6e6e6;
+      border-top: 1px solid #bfbfbf;
+      border-bottom: 1px solid #bfbfbf;
+      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6;
+    }
+  }
+
+  @media print {
+    .doc-page {
+      width: 210mm !important;
+      min-height: 297mm !important;
+      padding: 20mm 20mm 20mm 30mm !important;
+      margin: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      box-sizing: border-box !important;
+      zoom: 1 !important;
     }
   }
 </style>
 <script>
   (function() {
-    let timer = null;
+    let startDist = 0;
+    let startZoom = 1;
+    let zoomToast = null;
+    let toastTimer = null;
+    let wrapTimer = null;
 
-    function updatePageVisuals() {
-      const pages = document.querySelectorAll('.doc-page');
-      if (!pages.length) return;
-
-      pages.forEach(page => {
+    function applyPageWrap() {
+      document.querySelectorAll('.doc-page').forEach(function(page) {
         const parent = page.parentElement;
-        if (parent && parent.tagName !== 'BODY' && !parent.classList.contains('doc-page-sep-wrap')) {
+        if (parent && parent.tagName !== 'BODY' && parent.tagName !== 'HTML') {
           parent.classList.add('doc-page-sep-wrap');
         }
-
-        const cs = getComputedStyle(page);
-        page.style.setProperty('--pg-pad-l', '-' + cs.paddingLeft);
-        page.style.setProperty('--pg-pad-r', '-' + cs.paddingRight);
-
-        const isTall = page.scrollHeight > 1250;
-        page.classList.toggle('doc-long-sheet', isTall);
       });
     }
 
-    function scheduleUpdate() {
-      clearTimeout(timer);
-      timer = setTimeout(updatePageVisuals, 180);
+    function scheduleWrap() {
+      clearTimeout(wrapTimer);
+      wrapTimer = setTimeout(applyPageWrap, 120);
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      scheduleUpdate();
-      const mo = new MutationObserver(scheduleUpdate);
-      mo.observe(document.body, { childList: true, subtree: true });
+    function showZoomBadge(z) {
+      if (!zoomToast) {
+        zoomToast = document.createElement('div');
+        zoomToast.style.cssText = 'position:fixed;bottom:72px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:5px 14px;border-radius:18px;font-size:13px;z-index:99999;pointer-events:none;transition:opacity 0.2s;';
+        document.body.appendChild(zoomToast);
+      }
+      zoomToast.textContent = Math.round(z * 100) + '%';
+      zoomToast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { zoomToast.style.opacity = '0'; }, 900);
+    }
+
+    function getDist(t) {
+      return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    }
+
+    document.addEventListener('touchstart', function(e) {
+      if (e.touches.length === 2) {
+        const first = document.querySelector('.doc-page');
+        startDist = getDist(e.touches);
+        startZoom = first ? (parseFloat(first.style.zoom) || 1) : 1;
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+      if (e.touches.length === 2 && startDist > 0) {
+        e.preventDefault();
+        const nextZoom = Math.min(Math.max(startZoom * (getDist(e.touches) / startDist), 0.4), 2.5);
+        document.querySelectorAll('.doc-page').forEach(function(p) {
+          p.style.zoom = nextZoom;
+        });
+        showZoomBadge(nextZoom);
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchend', function(e) {
+      if (e.touches.length < 2) startDist = 0;
     });
-    window.addEventListener('load', scheduleUpdate);
-    window.addEventListener('resize', scheduleUpdate);
-    document.addEventListener('input', scheduleUpdate);
+
+    window.addEventListener('DOMContentLoaded', function() {
+      scheduleWrap();
+      new MutationObserver(scheduleWrap).observe(document.body, { childList: true, subtree: true });
+    });
+    window.addEventListener('load', scheduleWrap);
   })();
 </script>
 </head>
