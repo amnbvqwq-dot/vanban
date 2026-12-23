@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Cài đặt Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -26,21 +26,141 @@ jobs:
 
       - name: Chấp nhận giấy phép Android SDK
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Dựng cấu trúc dự án Android và nạp giao diện web
         run: |
+          set -e
+          rm -rf app
           mkdir -p app/src/main/java/com/officesuite/vn
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/res/mipmap-xxxhdpi
 
-          # Chép mã nguồn từ repo vào đúng vị trí Android
-          cp www/index.html app/src/main/assets/index.html
-          cp android/AndroidManifest.xml app/src/main/AndroidManifest.xml
-          cp android/MainActivity.java app/src/main/java/com/officesuite/vn/MainActivity.java
+          # 1. Nạp giao diện web
+          if [ -f "www/index.html" ]; then
+            cp "www/index.html" app/src/main/assets/index.html
+          elif [ -f "index.html" ]; then
+            cp "index.html" app/src/main/assets/index.html
+          else
+            echo "LOI: Khong tim thay file www/index.html!"
+            ls -la
+            exit 1
+          fi
 
-          # Tạo biểu tượng (Icon PNG) tự động bằng Python có sẵn
-          python3 - << 'EOF'
+          # 2. Tự động tìm AndroidManifest.xml hoặc tạo bản chuẩn
+          if [ -f "android/AndroidManifest.xml" ]; then
+            cp "android/AndroidManifest.xml" app/src/main/AndroidManifest.xml
+          elif [ -f "android-templates/AndroidManifest.xml" ] && grep -q 'android:name="\.MainActivity"' "android-templates/AndroidManifest.xml"; then
+            cp "android-templates/AndroidManifest.xml" app/src/main/AndroidManifest.xml
+          else
+            echo "Tao tu dong AndroidManifest.xml chuan..."
+          cat << 'MANIFEST_EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+              <application
+                  android:allowBackup="true"
+                  android:hardwareAccelerated="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="Office Suite VN"
+                  android:supportsRtl="true"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <intent-filter android:priority="999">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="content" />
+                          <data android:scheme="file" />
+                          <data android:mimeType="application/pdf" />
+                          <data android:mimeType="application/msword" />
+                          <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                          <data android:mimeType="application/vnd.ms-excel" />
+                          <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                          <data android:mimeType="text/csv" />
+                          <data android:mimeType="text/comma-separated-values" />
+                      </intent-filter>
+                      <intent-filter android:priority="999">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="content" />
+                          <data android:scheme="file" />
+                          <data android:host="*" />
+                          <data android:mimeType="*/*" />
+                          <data android:pathPattern=".*\\.docx" />
+                          <data android:pathPattern=".*\\.DOCX" />
+                          <data android:pathPattern=".*\\.doc" />
+                          <data android:pathPattern=".*\\.xlsx" />
+                          <data android:pathPattern=".*\\.XLSX" />
+                          <data android:pathPattern=".*\\.xls" />
+                          <data android:pathPattern=".*\\.csv" />
+                          <data android:pathPattern=".*\\.pdf" />
+                          <data android:pathPattern=".*\\.PDF" />
+                      </intent-filter>
+                      <intent-filter android:priority="999">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="http" />
+                          <data android:scheme="https" />
+                          <data android:host="*" />
+                          <data android:pathPattern=".*\\.docx" />
+                          <data android:pathPattern=".*\\.DOCX" />
+                          <data android:pathPattern=".*\\.doc" />
+                          <data android:pathPattern=".*\\.xlsx" />
+                          <data android:pathPattern=".*\\.XLSX" />
+                          <data android:pathPattern=".*\\.xls" />
+                          <data android:pathPattern=".*\\.csv" />
+                          <data android:pathPattern=".*\\.pdf" />
+                          <data android:pathPattern=".*\\.PDF" />
+                      </intent-filter>
+                      <intent-filter android:priority="999">
+                          <action android:name="android.intent.action.SEND" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:mimeType="application/pdf" />
+                          <data android:mimeType="application/msword" />
+                          <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                          <data android:mimeType="application/vnd.ms-excel" />
+                          <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                          <data android:mimeType="text/csv" />
+                          <data android:mimeType="text/plain" />
+                          <data android:mimeType="application/octet-stream" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          MANIFEST_EOF
+          fi
+
+          # 3. Tự động tìm MainActivity.java trong toàn bộ repo
+          MAIN_JAVA=$(find . -maxdepth 4 -name "MainActivity.java" -not -path "./app/*" | head -n 1)
+          if [ -n "$MAIN_JAVA" ]; then
+            echo "Su dung MainActivity tu: $MAIN_JAVA"
+            cp "$MAIN_JAVA" app/src/main/java/com/officesuite/vn/MainActivity.java
+          else
+            echo "LOI: Khong tim thay MainActivity.java!"
+            exit 1
+          fi
+
+          # 4. Tạo biểu tượng ứng dụng (Icon PNG)
+          python3 - << 'PY_EOF'
           import struct, zlib
           w, h = 192, 192
           rows = []
@@ -69,7 +189,7 @@ jobs:
           )
           with open("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "wb") as f:
               f.write(png)
-          EOF
+          PY_EOF
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
