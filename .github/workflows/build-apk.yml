@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Office Suite APK
 
 on:
   push:
@@ -6,62 +6,138 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Tải mã nguồn
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Set up Java 17
+      - name: Cài đặt Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install dependencies & Add Android
-        run: |
-          npm install
-          npx cap add android
-          npx cap sync android
+      - name: Cài đặt Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-      - name: Register DOCX & Document File Associations
+      - name: Chấp nhận giấy phép Android SDK
         run: |
-          python3 -c '
-          path = "android/app/src/main/AndroidManifest.xml"
-          with open(path, "r", encoding="utf-8") as f:
-              data = f.read()
-          intent = """            <intent-filter>
-                          <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                          <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="content" />
-                          <data android:scheme="file" />
-                          <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-                          <data android:mimeType="application/msword" />
-                          <data android:mimeType="text/plain" />
-                          <data android:mimeType="text/html" />
-                      </intent-filter>
-                  </activity>"""
-          if "wordprocessingml.document" not in data:
-              data = data.replace("</activity>", intent, 1)
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(data)
-          '
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
 
-      - name: Build Debug APK
+      - name: Dựng cấu trúc dự án Android và nạp giao diện web
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          mkdir -p app/src/main/java/com/officesuite/vn
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
 
-      - name: Upload APK
+          # Chép mã nguồn từ repo vào đúng vị trí Android
+          cp www/index.html app/src/main/assets/index.html
+          cp android/AndroidManifest.xml app/src/main/AndroidManifest.xml
+          cp android/MainActivity.java app/src/main/java/com/officesuite/vn/MainActivity.java
+
+          # Tạo biểu tượng (Icon PNG) tự động bằng Python có sẵn
+          python3 - << 'EOF'
+          import struct, zlib
+          w, h = 192, 192
+          rows = []
+          for y in range(h):
+              row = bytearray([0])
+              for x in range(w):
+                  in_doc = (46 <= x <= 146) and (36 <= y <= 156)
+                  in_line = in_doc and (64 <= x <= 128) and (
+                      (62 <= y < 70) or (84 <= y < 92) or (106 <= y < 114) or (128 <= y < 136 and x <= 108)
+                  )
+                  if in_line:
+                      row.extend((43, 87, 154, 255))
+                  elif in_doc:
+                      row.extend((255, 255, 255, 255))
+                  else:
+                      row.extend((43, 87, 154, 255))
+              rows.append(bytes(row))
+          raw = b"".join(rows)
+          def chunk(tag, data):
+              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+          png = (
+              b"\x89PNG\r\n\x1a\n"
+              + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+              + chunk(b"IDAT", zlib.compress(raw))
+              + chunk(b"IEND", b"")
+          )
+          with open("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "wb") as f:
+              f.write(png)
+          EOF
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "OfficeSuiteVN"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.officesuite.vn'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.officesuite.vn"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+      - name: Biên dịch tệp APK
+        run: gradle assembleDebug
+
+      - name: Đổi tên APK dễ nhận diện
+        run: cp app/build/outputs/apk/debug/app-debug.apk OfficeSuiteVN.apk
+
+      - name: Tải lên tệp APK (Artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: OfficeSuiteVN-APK
+          path: OfficeSuiteVN.apk
