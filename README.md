@@ -1,4 +1,4 @@
-# van ban (com.htmlstudio.maytinh)
+# Máy Tính Pro (com.htmlstudio.maytinh)
 
 Dự án này được đóng gói tự động bởi **HTML to APK Studio**.
 

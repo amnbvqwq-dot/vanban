@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <widget id="com.htmlstudio.maytinh" version="1.0.0" android-versionCode="1" xmlns="http://www.w3.org/ns/widgets">
-    <name>van ban</name>
+    <name>Máy Tính Pro</name>
     <description>Ứng dụng được tạo bởi HTML to APK Studio</description>
     <content src="index.html" />
     <preference name="Orientation" value="portrait" />
-    <preference name="Fullscreen" value="true" />
+    <preference name="Fullscreen" value="false" />
     <access origin="*" />
 </widget>

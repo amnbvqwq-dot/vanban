@@ -1,7 +1,7 @@
 {
   "name": "com-htmlstudio-maytinh",
   "version": "1.0.0",
-  "description": "van ban - Đóng gói bởi HTML to APK Studio",
+  "description": "Máy Tính Pro - Đóng gói bởi HTML to APK Studio",
   "scripts": {
     "build:android": "npx cap sync android && cd android && ./gradlew assembleDebug"
   },
