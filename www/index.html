@@ -945,7 +945,7 @@
   }
 
   @media screen {
-    /* Nền xám bao quanh giống Print Layout trong Word */
+    /* Nền xám bao quanh giống chế độ Print Layout trong Word */
     .doc-page-sep-wrap {
       background-color: #e6e6e6 !important;
       display: block !important;
@@ -972,47 +972,16 @@
       margin-bottom: 0 !important;
     }
 
-    /* Khoảng trống xám tại các dấu ngắt trang bên trong 1 tờ .doc-page */
+    /* Ẩn thanh ngắt trang giả (JS sẽ tách thành tờ .doc-page thật) */
     .doc-page .page-break,
     .doc-page .doc-page-break,
     .doc-page hr.page-break,
     .doc-page [data-page-break] {
-      display: block !important;
-      height: 28px !important;
-      margin: 20mm -20mm 20mm -30mm !important;
-      background: #e6e6e6 !important;
+      height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
       border: none !important;
-      border-top: 1px solid #bfbfbf !important;
-      border-bottom: 1px solid #bfbfbf !important;
-      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6 !important;
-    }
-
-    .doc-page :not(table):not(tr):not(td)[style*="page-break-before: always" i]::before,
-    .doc-page :not(table):not(tr):not(td)[style*="page-break-before:always" i]::before,
-    .doc-page :not(table):not(tr):not(td)[style*="break-before: page" i]::before,
-    .doc-page :not(table):not(tr):not(td)[style*="break-before:page" i]::before {
-      content: "";
-      display: block;
-      height: 28px;
-      margin: 20mm -20mm 20mm -30mm;
-      background: #e6e6e6;
-      border-top: 1px solid #bfbfbf;
-      border-bottom: 1px solid #bfbfbf;
-      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6;
-    }
-
-    .doc-page :not(table):not(tr):not(td)[style*="page-break-after: always" i]::after,
-    .doc-page :not(table):not(tr):not(td)[style*="page-break-after:always" i]::after,
-    .doc-page :not(table):not(tr):not(td)[style*="break-after: page" i]::after,
-    .doc-page :not(table):not(tr):not(td)[style*="break-after:page" i]::after {
-      content: "";
-      display: block;
-      height: 28px;
-      margin: 20mm -20mm 20mm -30mm;
-      background: #e6e6e6;
-      border-top: 1px solid #bfbfbf;
-      border-bottom: 1px solid #bfbfbf;
-      box-shadow: -2px 0 0 #e6e6e6, 2px 0 0 #e6e6e6;
+      background: transparent !important;
     }
   }
 
@@ -1026,16 +995,22 @@
       box-shadow: none !important;
       box-sizing: border-box !important;
       zoom: 1 !important;
+      page-break-after: always !important;
+      break-after: page !important;
+    }
+    .doc-page:last-child {
+      page-break-after: auto !important;
+      break-after: auto !important;
     }
   }
 </style>
 <script>
   (function() {
-    let startDist = 0;
-    let startZoom = 1;
-    let zoomToast = null;
-    let toastTimer = null;
-    let wrapTimer = null;
+    const A4_H_PX = (297 * 96) / 25.4; // ~1122.5px ở 96 DPI
+    const MAX_SPLIT_PAGES = 400;
+    let observer = null;
+    let isRunning = false;
+    let timer = null;
 
     function applyPageWrap() {
       document.querySelectorAll('.doc-page').forEach(function(page) {
@@ -1046,10 +1021,330 @@
       });
     }
 
-    function scheduleWrap() {
-      clearTimeout(wrapTimer);
-      wrapTimer = setTimeout(applyPageWrap, 120);
+    function getTableRowGroups(table) {
+      const thead = table.querySelector(':scope > thead');
+      const tfoot = table.querySelector(':scope > tfoot');
+      const colgroup = table.querySelector(':scope > colgroup');
+      const origTbody = table.querySelector(':scope > tbody');
+      const bodyRows = Array.from(
+        table.querySelectorAll(':scope > tbody > tr, :scope > tr')
+      );
+
+      // Gom các dòng có rowspan liên kết nhau để không làm lệch cột khi tách bảng
+      const groups = [];
+      let curGroup = [];
+      let curH = 0;
+      let openSpan = 0;
+
+      for (let i = 0; i < bodyRows.length; i++) {
+        const tr = bodyRows[i];
+        const rh = tr.offsetHeight;
+        let maxRowSpan = 1;
+        for (let c = 0; c < tr.cells.length; c++) {
+          const rs = tr.cells[c].rowSpan || 1;
+          if (rs > maxRowSpan) maxRowSpan = rs;
+        }
+        curGroup.push({ tr: tr, h: rh });
+        curH += rh;
+        openSpan = Math.max(openSpan - 1, maxRowSpan - 1);
+        if (openSpan === 0) {
+          groups.push({ rows: curGroup, h: curH });
+          curGroup = [];
+          curH = 0;
+        }
+      }
+      if (curGroup.length) groups.push({ rows: curGroup, h: curH });
+
+      return {
+        thead: thead,
+        theadH: thead ? thead.offsetHeight : 0,
+        tfoot: tfoot,
+        tfootH: tfoot ? tfoot.offsetHeight : 0,
+        colgroup: colgroup,
+        origTbody: origTbody,
+        groups: groups
+      };
     }
+
+    function cloneTableShell(origTable, info) {
+      const t = origTable.cloneNode(false);
+      t.removeAttribute('id');
+      if (info.colgroup) t.appendChild(info.colgroup.cloneNode(true));
+      if (info.thead) t.appendChild(info.thead.cloneNode(true));
+      const tb = info.origTbody
+        ? info.origTbody.cloneNode(false)
+        : document.createElement('tbody');
+      tb.removeAttribute('id');
+      t.appendChild(tb);
+      return { table: t, tbody: tb };
+    }
+
+    function clearBreakStyle(el) {
+      if (!el || !el.style) return;
+      el.style.pageBreakBefore = '';
+      el.style.breakBefore = '';
+      el.style.pageBreakAfter = '';
+      el.style.breakAfter = '';
+    }
+
+    function paginateOnePage(page) {
+      if (!page || !page.parentNode || page.contains(document.activeElement)) {
+        return false;
+      }
+      if (page.childElementCount > 1) delete page.dataset.cantSplit;
+      if (page.dataset.cantSplit === '1') return false;
+
+      const savedZoom = page.style.zoom;
+      if (savedZoom) page.style.zoom = '';
+
+      const hasExplicitBreak = !!page.querySelector(
+        '.page-break, .doc-page-break, [data-page-break], ' +
+        'br[style*="page-break" i], br[style*="break-before" i], br[style*="break-after" i], ' +
+        '[style*="page-break-before: always" i], [style*="page-break-before:always" i], ' +
+        '[style*="page-break-after: always" i], [style*="page-break-after:always" i], ' +
+        '[style*="break-before: page" i], [style*="break-after: page" i]'
+      );
+
+      if (page.scrollHeight <= A4_H_PX + 16 && !hasExplicitBreak) {
+        if (savedZoom) page.style.zoom = savedZoom;
+        return false;
+      }
+
+      const cs = getComputedStyle(page);
+      const padTop = parseFloat(cs.paddingTop) || 0;
+      const padBot = parseFloat(cs.paddingBottom) || 0;
+      const header = page.querySelector(':scope > .doc-header');
+      const footer = page.querySelector(':scope > .doc-footer');
+      const headerH = header ? header.offsetHeight : 0;
+      const footerH = footer ? footer.offsetHeight : 0;
+      const maxBodyH = Math.max(300, A4_H_PX - padTop - padBot - headerH - footerH - 8);
+
+      let flow = page;
+      let items = Array.from(page.children).filter(function(el) {
+        return el !== header && el !== footer;
+      });
+      while (items.length === 1 && items[0].tagName === 'DIV' && items[0].children.length > 1) {
+        flow = items[0];
+        items = Array.from(flow.children);
+      }
+
+      if (items.length === 0) {
+        if (savedZoom) page.style.zoom = savedZoom;
+        return false;
+      }
+
+      // Đọc toàn bộ chiều cao phần tử trước khi thay đổi DOM
+      const metrics = items.map(function(el) {
+        const ecs = getComputedStyle(el);
+        const mt = parseFloat(ecs.marginTop) || 0;
+        const mb = parseFloat(ecs.marginBottom) || 0;
+        const styleStr = el.getAttribute('style') || '';
+        const innerBreak = el.querySelector
+          ? el.querySelector('.page-break, .doc-page-break, [data-page-break], br[style*="page-break" i], br[style*="break-before" i], br[style*="break-after" i]')
+          : null;
+        const hasTextOrMedia = (el.textContent || '').trim() !== '' || !!el.querySelector('img, table');
+        const isBreakEl =
+          el.classList.contains('page-break') ||
+          el.classList.contains('doc-page-break') ||
+          el.hasAttribute('data-page-break') ||
+          (el.tagName === 'HR' && el.classList.contains('page-break')) ||
+          (!!innerBreak && !hasTextOrMedia);
+        const brkBefore =
+          /(?:page-break-before|break-before)\s*:\s*(?:always|page)/i.test(styleStr) ||
+          (!!innerBreak && hasTextOrMedia);
+        const brkAfter =
+          /(?:page-break-after|break-after)\s*:\s*(?:always|page)/i.test(styleStr);
+        const tblInfo = el.tagName === 'TABLE' ? getTableRowGroups(el) : null;
+        return {
+          el: el,
+          h: el.offsetHeight,
+          mt: mt,
+          mb: mb,
+          isBreakEl: isBreakEl,
+          innerBreak: innerBreak,
+          brkBefore: brkBefore,
+          brkAfter: brkAfter,
+          tblInfo: tblInfo
+        };
+      });
+
+      if (metrics.length === 1 && (!metrics[0].tblInfo || metrics[0].tblInfo.groups.length <= 1)) {
+        page.dataset.cantSplit = '1';
+        if (savedZoom) page.style.zoom = savedZoom;
+        return false;
+      }
+
+      const shells = [];
+      function makeShell() {
+        const np = page.cloneNode(false);
+        np.removeAttribute('id');
+        delete np.dataset.cantSplit;
+        np.style.zoom = '';
+        if (header) {
+          const hc = header.cloneNode(true);
+          hc.removeAttribute('id');
+          np.appendChild(hc);
+        }
+        let target = np;
+        if (flow !== page) {
+          const fc = flow.cloneNode(false);
+          fc.removeAttribute('id');
+          np.appendChild(fc);
+          target = fc;
+        }
+        let ftRef = null;
+        if (footer) {
+          ftRef = footer.cloneNode(true);
+          ftRef.removeAttribute('id');
+          np.appendChild(ftRef);
+        }
+        const s = { page: np, target: target, ftRef: ftRef, usedH: 0, prevMB: 0, count: 0 };
+        shells.push(s);
+        return s;
+      }
+
+      let cur = makeShell();
+
+      function appendToCur(node) {
+        if (cur.ftRef && cur.ftRef.parentElement === cur.target) {
+          cur.target.insertBefore(node, cur.ftRef);
+        } else {
+          cur.target.appendChild(node);
+        }
+        cur.count++;
+      }
+
+      function moveToNextPage() {
+        if (shells.length >= MAX_SPLIT_PAGES) return false;
+        cur = makeShell();
+        return true;
+      }
+
+      for (let i = 0; i < metrics.length; i++) {
+        const m = metrics[i];
+
+        if (m.isBreakEl) {
+          if (cur.count > 0 && i < metrics.length - 1) moveToNextPage();
+          continue;
+        }
+
+        if (m.brkBefore) {
+          if (cur.count > 0) moveToNextPage();
+          clearBreakStyle(m.el);
+          if (m.innerBreak) m.innerBreak.remove();
+        }
+
+        let gap = cur.count === 0 ? 0 : Math.max(cur.prevMB, m.mt);
+
+        // Xử lý tách từng dòng bảng nếu bảng vượt quá phần còn lại của trang A4
+        if (m.tblInfo && m.tblInfo.groups.length > 0 && cur.usedH + gap + m.h > maxBodyH) {
+          const info = m.tblInfo;
+          const firstNeed = info.theadH + info.groups[0].h;
+          if (cur.count > 0 && cur.usedH + gap + firstNeed > maxBodyH && moveToNextPage()) {
+            gap = 0;
+          }
+
+          let part = cloneTableShell(m.el, info);
+          let partUsed = info.theadH;
+          let partRows = 0;
+
+          for (let gi = 0; gi < info.groups.length; gi++) {
+            const grp = info.groups[gi];
+            const tailH = gi === info.groups.length - 1 ? info.tfootH : 0;
+            const avail = maxBodyH - cur.usedH - (partRows === 0 ? gap : 0) - partUsed - tailH;
+
+            if (partRows > 0 && grp.h > avail) {
+              if (shells.length < MAX_SPLIT_PAGES) {
+                appendToCur(part.table);
+                cur.usedH += gap + partUsed;
+                gap = 0;
+                moveToNextPage();
+                part = cloneTableShell(m.el, info);
+                partUsed = info.theadH;
+                partRows = 0;
+              }
+            } else if (partRows === 0 && cur.count > 0 && grp.h > avail) {
+              if (moveToNextPage()) gap = 0;
+            }
+
+            for (let ri = 0; ri < grp.rows.length; ri++) {
+              part.tbody.appendChild(grp.rows[ri].tr);
+            }
+            partUsed += grp.h;
+            partRows += grp.rows.length;
+          }
+
+          if (partRows > 0) {
+            if (info.tfoot) part.table.appendChild(info.tfoot.cloneNode(true));
+            appendToCur(part.table);
+            cur.usedH += gap + partUsed + info.tfootH;
+            cur.prevMB = m.mb;
+          }
+        } else {
+          // Đoạn văn, tiêu đề, danh sách, ảnh hoặc bảng ngắn
+          if (cur.count > 0 && cur.usedH + gap + m.h > maxBodyH && moveToNextPage()) {
+            gap = 0;
+          }
+          appendToCur(m.el);
+          cur.usedH += gap + m.h;
+          cur.prevMB = m.mb;
+        }
+
+        if (m.brkAfter) {
+          clearBreakStyle(m.el);
+          if (i < metrics.length - 1) moveToNextPage();
+        }
+      }
+
+      // Loại bỏ trang trắng dư ở cuối nếu có ngắt trang thừa
+      while (shells.length > 1 && shells[shells.length - 1].count === 0) {
+        shells.pop();
+      }
+
+      if (shells.length <= 1) {
+        // Nếu chỉ còn 1 trang nhưng giữ lại DOM gốc để không mất sự kiện
+        page.dataset.cantSplit = '1';
+        if (savedZoom) page.style.zoom = savedZoom;
+        return false;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (let p = 0; p < shells.length; p++) {
+        if (savedZoom) shells[p].page.style.zoom = savedZoom;
+        frag.appendChild(shells[p].page);
+      }
+      page.parentNode.replaceChild(frag, page);
+      return true;
+    }
+
+    function runPagination() {
+      if (isRunning) return;
+      isRunning = true;
+      if (observer) observer.disconnect();
+      try {
+        applyPageWrap();
+        const pages = Array.from(document.querySelectorAll('.doc-page'));
+        for (let i = 0; i < pages.length; i++) {
+          paginateOnePage(pages[i]);
+        }
+      } finally {
+        isRunning = false;
+        if (observer && document.body) {
+          observer.observe(document.body, { childList: true, subtree: true });
+        }
+      }
+    }
+
+    function schedulePagination() {
+      clearTimeout(timer);
+      timer = setTimeout(runPagination, 320);
+    }
+
+    // Phóng to / thu nhỏ 2 ngón tay
+    let startDist = 0;
+    let startZoom = 1;
+    let zoomToast = null;
+    let toastTimer = null;
 
     function showZoomBadge(z) {
       if (!zoomToast) {
@@ -1091,10 +1386,11 @@
     });
 
     window.addEventListener('DOMContentLoaded', function() {
-      scheduleWrap();
-      new MutationObserver(scheduleWrap).observe(document.body, { childList: true, subtree: true });
+      observer = new MutationObserver(schedulePagination);
+      observer.observe(document.body, { childList: true, subtree: true });
+      schedulePagination();
     });
-    window.addEventListener('load', scheduleWrap);
+    window.addEventListener('load', schedulePagination);
   })();
 </script>
 </head>
